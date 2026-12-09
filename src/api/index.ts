@@ -15,3 +15,4 @@ export { default as MonitoringAPIService } from './monitoring-api';
 export { default as PublicSponsorshipAPIService } from './public-sponsorships-api';
 export { default as PublicAnnouncementsAPIService } from './public-announcements-api';
 export { default as DocumentTrackingAPIService } from './document-tracking-api';
+export { default as ReportAPIService } from './report-api';
