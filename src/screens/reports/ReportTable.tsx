@@ -12,7 +12,8 @@ interface ReportTableProps {
   report: ReportPage<any> | null;
   loading: boolean;
   perPage: number;
-  resetPage: boolean;
+  tableKey: number;
+  shownPage: number;
   onChangePage: (page: number) => void;
   onChangeRowsPerPage: (perPage: number, page: number) => void;
 }
@@ -23,7 +24,7 @@ const formatCell = (value: ReportCellValue | undefined, type: ReportColumn["type
   return String(value);
 };
 
-const ReportTable = ({ report, loading, perPage, resetPage, onChangePage, onChangeRowsPerPage }: ReportTableProps) => {
+const ReportTable = ({ report, loading, perPage, tableKey, shownPage, onChangePage, onChangeRowsPerPage }: ReportTableProps) => {
   const columns: TableColumn<Row>[] = useMemo(
     () => (report?.columns ?? []).map((column) => ({
       name: column.label,
@@ -52,6 +53,7 @@ const ReportTable = ({ report, loading, perPage, resetPage, onChangePage, onChan
         </div>
       )}
       <DataTable
+        key={tableKey}
         columns={columns}
         data={(report?.rows ?? []) as Row[]}
         progressPending={loading}
@@ -59,7 +61,7 @@ const ReportTable = ({ report, loading, perPage, resetPage, onChangePage, onChan
         paginationServer
         paginationTotalRows={report?.totalCount ?? 0}
         paginationPerPage={perPage}
-        paginationResetDefaultPage={resetPage}
+        paginationDefaultPage={shownPage}
         paginationRowsPerPageOptions={[25, 50, 100]}
         onChangePage={onChangePage}
         onChangeRowsPerPage={onChangeRowsPerPage}
