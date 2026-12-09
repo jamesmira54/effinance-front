@@ -43,7 +43,7 @@ const AdhocReport = ({ catalogue, sponsorshipOptions, academicYearOptions }: Adh
   const [draft, setDraft] = useState<GranteesReportParams>({ ...EMPTY_REPORT_FILTERS, type: "all" });
   const [selected, setSelected] = useState<string[]>([]);
   const [sort, setSort] = useState("");
-  const { report, applied, perPage, loading, error, run, changePage, changeRowsPerPage } = useReportPage(
+  const { report, applied, perPage, resetPage, loading, error, run, changePage, changeRowsPerPage } = useReportPage(
     (request: AdhocReportRequest, paging) => api.getAdhocReport(request, paging),
     "Unable to generate the ad hoc report."
   );
@@ -131,7 +131,7 @@ const AdhocReport = ({ catalogue, sponsorshipOptions, academicYearOptions }: Adh
       {selected.length === 0 && <p className="-mt-3 mb-5 text-xs text-body dark:text-bodydark">Select at least one field.</p>}
       <ExportButtons disabled={!applied || loading} pdfDisabledReason={pdfDisabledReason} onExport={(format) => api.exportAdhoc(applied!, format)} />
       {error && <div className="mb-5"><Alert variant="error" title="Error" message={error} showLink={false} /></div>}
-      {(applied || loading) && <ReportTable report={report} loading={loading} perPage={perPage} onChangePage={changePage} onChangeRowsPerPage={changeRowsPerPage} />}
+      {(applied || loading) && <ReportTable report={report} loading={loading} perPage={perPage} resetPage={resetPage} onChangePage={changePage} onChangeRowsPerPage={changeRowsPerPage} />}
     </>
   );
 };

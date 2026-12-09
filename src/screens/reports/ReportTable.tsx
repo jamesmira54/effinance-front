@@ -12,6 +12,7 @@ interface ReportTableProps {
   report: ReportPage<any> | null;
   loading: boolean;
   perPage: number;
+  resetPage: boolean;
   onChangePage: (page: number) => void;
   onChangeRowsPerPage: (perPage: number, page: number) => void;
 }
@@ -22,13 +23,14 @@ const formatCell = (value: ReportCellValue | undefined, type: ReportColumn["type
   return String(value);
 };
 
-const ReportTable = ({ report, loading, perPage, onChangePage, onChangeRowsPerPage }: ReportTableProps) => {
+const ReportTable = ({ report, loading, perPage, resetPage, onChangePage, onChangeRowsPerPage }: ReportTableProps) => {
   const columns: TableColumn<Row>[] = useMemo(
     () => (report?.columns ?? []).map((column) => ({
       name: column.label,
       selector: (row: Row) => formatCell(row[column.key] as ReportCellValue | undefined, column.type),
       wrap: true,
-      right: column.type === "money" || column.type === "number",
+      // The table forwards `right` to the DOM, so pass undefined rather than false.
+      right: column.type === "money" || column.type === "number" ? true : undefined,
     })),
     [report?.columns]
   );
@@ -57,6 +59,7 @@ const ReportTable = ({ report, loading, perPage, onChangePage, onChangeRowsPerPa
         paginationServer
         paginationTotalRows={report?.totalCount ?? 0}
         paginationPerPage={perPage}
+        paginationResetDefaultPage={resetPage}
         paginationRowsPerPageOptions={[25, 50, 100]}
         onChangePage={onChangePage}
         onChangeRowsPerPage={onChangeRowsPerPage}

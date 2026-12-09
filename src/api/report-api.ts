@@ -34,8 +34,9 @@ const exportFilename = (prefix: string, format: ReportExportFormat) => {
   return `${prefix}-${today}.${format}`;
 };
 
-const sponsorsParams =({ availability, ...filters }: SponsorsReportParams): QueryParams => ({
-  ...filterParams(filters),
+// The sponsors report ignores year levels (report_api.yaml), so they are never sent.
+const sponsorsParams = ({ availability, ...filters }: SponsorsReportParams): QueryParams => ({
+  ...filterParams({ ...filters, yearLevels: [] }),
   ...(availability ? { availability } : {}),
 });
 

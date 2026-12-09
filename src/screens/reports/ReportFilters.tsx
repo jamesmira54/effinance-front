@@ -17,6 +17,7 @@ interface ReportFiltersProps {
   academicYearOptions: Option[];
   submitLabel?: string;
   submitDisabled?: boolean;
+  showYearLevel?: boolean;
   children?: ReactNode;
 }
 
@@ -26,7 +27,7 @@ const ALL_SEMESTERS: Option = { value: "", label: "All Semesters" };
 // react-select passes an array for multi selects; the shared Select types only the single case.
 const multiValues = (selected: unknown) => (Array.isArray(selected) ? (selected as SelectOption[]).map((option) => option.value) : []);
 
-const ReportFilters = ({ idPrefix, value, onChange, onApply, sponsorshipOptions, academicYearOptions, submitLabel = "Apply", submitDisabled = false, children }: ReportFiltersProps) => {
+const ReportFilters = ({ idPrefix, value, onChange, onApply, sponsorshipOptions, academicYearOptions, submitLabel = "Apply", submitDisabled = false, showYearLevel = true, children }: ReportFiltersProps) => {
   const yearOptions = [ALL_YEARS, ...academicYearOptions];
   const semesterOptions = [ALL_SEMESTERS, ...SEMESTER_OPTIONS];
 
@@ -66,17 +67,19 @@ const ReportFilters = ({ idPrefix, value, onChange, onApply, sponsorshipOptions,
         onChange={(selected) => onChange({ ...value, semester: selected?.value ? Number(selected.value) : null })}
         {...{ isDisabled: !value.academicYear }}
       />
-      <div className="md:col-span-2">
-        <Select
-          name={`${idPrefix}-year-levels`}
-          label="Year Level"
-          placeholder="All Year Levels"
-          isMultiple
-          options={YEAR_LEVEL_OPTIONS}
-          value={YEAR_LEVEL_OPTIONS.filter((option) => value.yearLevels.includes(Number(option.value)))}
-          onChange={(selected) => onChange({ ...value, yearLevels: multiValues(selected).map(Number) })}
-        />
-      </div>
+      {showYearLevel && (
+        <div className="md:col-span-2">
+          <Select
+            name={`${idPrefix}-year-levels`}
+            label="Year Level"
+            placeholder="All Year Levels"
+            isMultiple
+            options={YEAR_LEVEL_OPTIONS}
+            value={YEAR_LEVEL_OPTIONS.filter((option) => value.yearLevels.includes(Number(option.value)))}
+            onChange={(selected) => onChange({ ...value, yearLevels: multiValues(selected).map(Number) })}
+          />
+        </div>
+      )}
       {children}
       <div className="flex items-end">
         <Button type="submit" className="bg-primary" startIcon={<FaSearch />} disabled={submitDisabled}>{submitLabel}</Button>

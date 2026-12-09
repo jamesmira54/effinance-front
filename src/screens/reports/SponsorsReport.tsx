@@ -26,7 +26,7 @@ interface SponsorsReportProps {
 
 const SponsorsReport = ({ sponsorshipOptions, academicYearOptions }: SponsorsReportProps) => {
   const [draft, setDraft] = useState<SponsorsReportParams>({ ...EMPTY_REPORT_FILTERS });
-  const { report, applied, perPage, loading, error, run, changePage, changeRowsPerPage } = useReportPage(
+  const { report, applied, perPage, resetPage, loading, error, run, changePage, changeRowsPerPage } = useReportPage(
     (params: SponsorsReportParams, paging) => api.getSponsorsReport(params, paging),
     "Unable to load the sponsors report."
   );
@@ -47,6 +47,7 @@ const SponsorsReport = ({ sponsorshipOptions, academicYearOptions }: SponsorsRep
         sponsorshipOptions={sponsorshipOptions}
         academicYearOptions={academicYearOptions}
         submitDisabled={loading}
+        showYearLevel={false}
       >
         <Select
           name="sponsors-availability"
@@ -58,7 +59,7 @@ const SponsorsReport = ({ sponsorshipOptions, academicYearOptions }: SponsorsRep
       </ReportFilters>
       <ExportButtons disabled={!applied || loading} onExport={(format) => api.exportSponsors(applied!, format)} />
       {error && <div className="mb-5"><Alert variant="error" title="Error" message={error} showLink={false} /></div>}
-      <ReportTable report={report} loading={loading} perPage={perPage} onChangePage={changePage} onChangeRowsPerPage={changeRowsPerPage} />
+      <ReportTable report={report} loading={loading} perPage={perPage} resetPage={resetPage} onChangePage={changePage} onChangeRowsPerPage={changeRowsPerPage} />
     </>
   );
 };

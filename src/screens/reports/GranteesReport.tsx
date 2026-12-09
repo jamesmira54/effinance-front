@@ -27,7 +27,7 @@ interface GranteesReportProps {
 
 const GranteesReport = ({ sponsorshipOptions, academicYearOptions }: GranteesReportProps) => {
   const [draft, setDraft] = useState<GranteesReportParams>({ ...EMPTY_REPORT_FILTERS, type: "all" });
-  const { report, applied, perPage, loading, error, run, changePage, changeRowsPerPage } = useReportPage(
+  const { report, applied, perPage, resetPage, loading, error, run, changePage, changeRowsPerPage } = useReportPage(
     (params: GranteesReportParams, paging) => api.getGranteesReport(params, paging),
     "Unable to load the grantees report."
   );
@@ -66,7 +66,7 @@ const GranteesReport = ({ sponsorshipOptions, academicYearOptions }: GranteesRep
       </ReportFilters>
       <ExportButtons disabled={!applied || loading} onExport={(format) => api.exportGrantees(applied!, format)} />
       {error && <div className="mb-5"><Alert variant="error" title="Error" message={error} showLink={false} /></div>}
-      <ReportTable report={report} loading={loading} perPage={perPage} onChangePage={changePage} onChangeRowsPerPage={changeRowsPerPage} />
+      <ReportTable report={report} loading={loading} perPage={perPage} resetPage={resetPage} onChangePage={changePage} onChangeRowsPerPage={changeRowsPerPage} />
     </>
   );
 };
