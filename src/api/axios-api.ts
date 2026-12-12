@@ -127,6 +127,42 @@ export default class AxiosAPI {
     async delete<T>(options: RequestOptions): Promise<any> {
       return this._request<T>("delete", options);
     }
-  
+
+    /**
+     * Downloads a file response and returns it with its server-provided filename.
+     */
+    async download(
+      method: "get" | "post",
+      { path = "", params = {}, headers = {}, body = {} }: RequestOptionsWithBody,
+      fallbackFilename: string
+    ): Promise<{ blob: Blob; filename: string }> {
+      const config: AxiosRequestConfig = {
+        headers: { "Content-Type": "application/json", ...headers },
+        params,
+        responseType: "blob",
+      };
+
+      try {
+        const response: AxiosResponse<Blob> =
+          method === "get"
+            ? await this.api.get(path, config)
+            : await this.api.post(path, body, config);
+        const disposition = String(response.headers["content-disposition"] ?? "");
+        const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? fallbackFilename;
+        return { blob: response.data, filename };
+      } catch (error: any) {
+        // Error bodies arrive as a Blob too; restore the JSON so callers read errors as usual.
+        const data = error?.response?.data;
+        if (data instanceof Blob) {
+          try {
+            error.response.data = JSON.parse(await data.text());
+          } catch {
+            error.response.data = undefined;
+          }
+        }
+        throw error;
+      }
+    }
+
   }
   

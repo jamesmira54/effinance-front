@@ -4,7 +4,7 @@ import { CiSettings } from "react-icons/ci";
 import { IoNewspaperOutline } from "react-icons/io5";
 import { IconType } from "react-icons";
 import { GrAnnounce } from "react-icons/gr";
-import { HiOutlineOfficeBuilding } from "react-icons/hi";
+import { HiOutlineDocumentReport } from "react-icons/hi";
 
 export type UserRole = "admin" | "student" | "sponsor" | "coordinator";
 
@@ -156,10 +156,10 @@ export const MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "manage-report",
-    icon: HiOutlineOfficeBuilding,
-    label: "Manage Report",
+    icon: HiOutlineDocumentReport,
+    label: "Reports",
     route: "/manage-report",
-    roles: ["admin", "coordinator"],
+    roles: ["admin", "coordinator", "sponsor"],
   },
   {
     id: "monitoring-list",
