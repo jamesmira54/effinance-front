@@ -84,3 +84,10 @@ export const camelToCapitalized = (str: string) => {
     .replace(/([A-Z])/g, ' $1')
     .replace(/^./, (char) => char.toUpperCase());
 }
+/** Readable backend message: errorDetails string, first validator message, or the fallback. */
+export const apiErrorMessage = (error: any, fallback: string): string => {
+  const details = error?.response?.data?.errorDetails;
+  if (typeof details === "string" && details) return details;
+  const firstMessage = details?.errors?.[0]?.msg;
+  return typeof firstMessage === "string" && firstMessage ? firstMessage : fallback;
+};

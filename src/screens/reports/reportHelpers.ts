@@ -26,14 +26,6 @@ export const sponsorshipOptions = (rows: SponsorRow[]): Option[] => {
     .map((row) => ({ value: row.sponsorshipId, label: `${row.name} - Batch ${row.batch}` }));
 };
 
-/** Readable backend message: errorDetails string, first validator message, or the fallback. */
-export const reportErrorMessage = (error: any, fallback: string): string => {
-  const details = error?.response?.data?.errorDetails;
-  if (typeof details === "string" && details) return details;
-  const firstMessage = details?.errors?.[0]?.msg;
-  return typeof firstMessage === "string" && firstMessage ? firstMessage : fallback;
-};
-
 export const downloadFile = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");

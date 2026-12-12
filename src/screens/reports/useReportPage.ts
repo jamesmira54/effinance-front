@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { ReportPage, ReportPaging } from "@/types/report.types";
-import { PAGE_SIZE, reportErrorMessage, toPaging } from "./reportHelpers";
+import { apiErrorMessage } from "@/utils/helpers";
+import { PAGE_SIZE, toPaging } from "./reportHelpers";
 
 type Request<Args> = { args: Args; page: number; perPage: number; reset?: boolean };
 
@@ -39,7 +40,7 @@ const useReportPage = <Args,>(fetchPage: (args: Args, paging: ReportPaging) => P
       latest.current = lastGood.current;
       const shownPage = lastGood.current?.page ?? 1;
       setTable((current) => ({ key: current.key + 1, page: shownPage }));
-      setError(reportErrorMessage(requestError, fallbackError));
+      setError(apiErrorMessage(requestError, fallbackError));
       setLoading(false);
     }
   };
