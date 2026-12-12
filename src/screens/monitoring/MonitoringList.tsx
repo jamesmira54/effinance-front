@@ -11,6 +11,7 @@ import DataTable from "@/components/DataTable";
 import Modal from "@/components/Modal";
 import Select from "@/components/Inputs/Select/Select";
 import { MonitoringAPIService } from "@/api";
+import { apiErrorMessage } from "@/utils/helpers";
 import { APIAcademicYearProps } from "@/types/academics.types";
 import { GranteeListResponse, GranteeRow, MonitoringFilter } from "@/types/monitoring.types";
 import GranteeStatusForm from "./GranteeStatusForm";
@@ -79,7 +80,7 @@ const createPdf = (rows: GranteeRow[]) => {
   return pdf;
 };
 
-const MonitoringList = ({ initialData, academicYears, canUpdate }: { initialData: GranteeListResponse; academicYears: APIAcademicYearProps[]; canUpdate: boolean }) => {
+const MonitoringList = ({ initialData, academicYears, canUpdate, loadError = "" }: { initialData: GranteeListResponse; academicYears: APIAcademicYearProps[]; canUpdate: boolean; loadError?: string }) => {
   const api = new MonitoringAPIService();
   const [data, setData] = useState(initialData.grantees || []);
   const [totalRows, setTotalRows] = useState(initialData.totalCount || 0);
@@ -92,7 +93,7 @@ const MonitoringList = ({ initialData, academicYears, canUpdate }: { initialData
   const [updating, setUpdating] = useState<GranteeRow | null>(null);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(loadError);
 
   const yearOptions = [{ value: "", label: "All Academic Years" }, ...academicYears.map((year) => ({ value: year.id, label: academicYearLabel(year) }))];
 
@@ -104,7 +105,7 @@ const MonitoringList = ({ initialData, academicYears, canUpdate }: { initialData
       setData(response?.grantees || []);
       setTotalRows(response?.totalCount || 0);
     } catch (requestError: any) {
-      setError(requestError?.response?.data?.errorMessage || "Unable to load the monitoring list.");
+      setError(apiErrorMessage(requestError, "Unable to load the monitoring list."));
     } finally {
       setLoading(false);
     }

@@ -6,7 +6,8 @@ import Alert from "@/components/Alert";
 import Button from "@/components/Button";
 import Throbber from "@/components/common/Throbber";
 import { ReportDownload, ReportExportFormat } from "@/types/report.types";
-import { downloadFile, reportErrorMessage } from "./reportHelpers";
+import { apiErrorMessage } from "@/utils/helpers";
+import { downloadFile } from "./reportHelpers";
 
 interface ExportButtonsProps {
   onExport: (format: ReportExportFormat) => Promise<ReportDownload>;
@@ -25,7 +26,7 @@ const ExportButtons = ({ onExport, disabled = false, pdfDisabledReason }: Export
       const { blob, filename } = await onExport(format);
       downloadFile(blob, filename);
     } catch (requestError) {
-      setError(reportErrorMessage(requestError, `Unable to export the report to ${format === "pdf" ? "PDF" : "Excel"}.`));
+      setError(apiErrorMessage(requestError, `Unable to export the report to ${format === "pdf" ? "PDF" : "Excel"}.`));
     } finally {
       setExporting(false);
     }
