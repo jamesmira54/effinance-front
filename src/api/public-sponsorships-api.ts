@@ -6,9 +6,9 @@ export default class PublicSponsorshipAPIService extends AxiosAPI {
         super({ resourcePath: "/api/v1/public/sponsorships" });
     }
 
-    async getSponsorships(): Promise<PublicSponsorshipListResponse> {
+    async getSponsorships(params?: { limit?: number; sort?: "asc" | "desc" }): Promise<PublicSponsorshipListResponse> {
         try {
-            return await this.get({});
+            return await this.get({ params });
         } catch (error) {
             console.error("Failed to fetch public sponsorships", error);
             throw error;

@@ -1,4 +1,5 @@
-import PublicPage, { pageContent } from "@/screens/public/PublicPage";
+import PublicPage, { pageContent, PanelItem } from "@/screens/public/PublicPage";
+import { toGrantPanel } from "@/screens/public/grantPanel";
 import { Metadata } from "next";
 import { PublicSponsorshipAPIService } from "@/api";
 import { PublicSponsorshipResponse } from "@/types/sponsorship.types";
@@ -7,53 +8,32 @@ export const metadata: Metadata = {
   title: "Available Grants | Efinas",
 };
 
-const formatDate = (value: string) => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat("en-PH", { year: "numeric", month: "short", day: "numeric" }).format(date);
-};
-
 export default async function AvailableGrantsPage() {
   const publicSponsorshipAPI = new PublicSponsorshipAPIService();
-
-  let sponsorships;
+  let sponsorships: PublicSponsorshipResponse[] = [];
+  let loadFailed = false;
 
   try {
-    sponsorships = await publicSponsorshipAPI.getSponsorships();
-
-    if (!Array.isArray(sponsorships?.data) || sponsorships.data.length === 0) {
-      throw new Error("Sponsorship response is empty");
-    }
+    const response = await publicSponsorshipAPI.getSponsorships();
+    sponsorships = Array.isArray(response?.data) ? response.data.slice(0, 15) : [];
   } catch (error) {
     console.error("Failed to fetch sponsorships:", error);
-    sponsorships = { data: [] };
+    loadFailed = true;
   }
 
-  const activeSponsorships = Array.isArray(sponsorships?.data)
-    ? sponsorships.data.slice(0, 15)
-    : [];
-
-  console.log("Active Sponsorships:", activeSponsorships);
-
-  const panels = activeSponsorships.length > 0
-    ? activeSponsorships.map((sponsorship) => {
-        const schools = sponsorship.sponsorshipSchool?.map((school) => school.schoolName).filter(Boolean) || [];
-        const schoolText = schools.length > 0
-          ? `Participating school${schools.length > 1 ? "s" : ""}: ${schools.join(", ")}.`
-          : "Please contact the scholarship office for participating-school information.";
-
-        return {
-          title: sponsorship.name,
-          description: `${sponsorship.sponsorName} • Academic Year ${sponsorship.academicYearStart}–${sponsorship.academicYearEnd}\n${schoolText}\n${sponsorship.slot} slot${sponsorship.slot === 1 ? "" : "s"} available.`,
-          meta: `Active • ${formatDate(sponsorship.durationFrom)}–${formatDate(sponsorship.durationTo)}`,
-        };
-      })
-    : [{
-        title: "No active sponsorships available",
-        description: "There are no active sponsorships at this time. Please check again later.",
-        meta: "No active listings",
-      }];
+  const panels: PanelItem[] = loadFailed
+    ? [{
+        title: "Grants are unavailable",
+        description: "We could not load the scholarship list right now. Please try again later.",
+        meta: "Unavailable",
+      }]
+    : sponsorships.length > 0
+      ? sponsorships.map(toGrantPanel)
+      : [{
+          title: "No active sponsorships available",
+          description: "There are no active sponsorships at this time. Please check again later.",
+          meta: "No active listings",
+        }];
 
   return <PublicPage {...pageContent.grants} panels={panels} />;
 }

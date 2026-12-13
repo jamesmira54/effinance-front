@@ -32,13 +32,18 @@ type PanelLink = {
   href: string;
 };
 
-type PanelItem = {
+export type PanelItem = {
   title: string;
   description: string;
   meta: string;
   imageUrl?: string;
   links?: PanelLink[];
   action?: PanelLink;
+  /** Application status pill shown beside `meta`, e.g. "Application Open". */
+  statusBadge?: {
+    label: string;
+    open: boolean;
+  };
   /** View (new tab) and Download buttons for a file served by the API host. */
   fileActions?: {
     viewHref: string;
@@ -77,23 +82,8 @@ export const pageContent: Record<string, PublicPageProps> = {
       // { label: "Published Forms", value: "18", icon: FiFileText, tone: "text-meta-5" },
       // { label: "Active Scholars", value: "426", icon: FiUsers, tone: "text-success" },
     ],
-    panels: [
-      {
-        title: "Merit Assistance Renewal",
-        description: "Renewal window for continuing scholars closes this Friday.",
-        meta: "Deadline: July 5, 2026",
-      },
-      {
-        title: "New Grant Orientation",
-        description: "Applicant briefing for first-year scholarship programs.",
-        meta: "Schedule: July 12, 2026",
-      },
-      {
-        title: "Document Submission Check",
-        description: "Office validation for certificates, appeals, and clearances.",
-        meta: "Status: Ongoing",
-      },
-    ],
+    // Filled at request time with the newest public sponsorships.
+    panels: [],
     asideTitle: "Quick Actions",
     asideItems: [
       "Review eligibility requirements before applying.",
@@ -512,9 +502,20 @@ const PublicPage = ({
                           {panel.description}
                         </p>
                       </div>
-                      <span className="inline-flex flex-shrink-0 rounded-sm bg-gray px-3 py-1 text-xs font-medium text-primary dark:bg-meta-4 dark:text-white">
-                        {panel.meta}
-                      </span>
+                      <div className="flex flex-shrink-0 flex-wrap gap-2">
+                        {panel.statusBadge && (
+                          <span
+                            className={`inline-flex rounded-sm px-3 py-1 text-xs font-semibold ${
+                              panel.statusBadge.open ? "bg-success/10 text-success" : "bg-warning/10 text-warning"
+                            }`}
+                          >
+                            {panel.statusBadge.label}
+                          </span>
+                        )}
+                        <span className="inline-flex rounded-sm bg-gray px-3 py-1 text-xs font-medium text-primary dark:bg-meta-4 dark:text-white">
+                          {panel.meta}
+                        </span>
+                      </div>
                     </div>
                     {panel.links && panel.links.length > 0 && (
                       <ul className="mt-4 space-y-1">

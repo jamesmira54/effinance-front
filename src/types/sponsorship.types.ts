@@ -1,15 +1,24 @@
 import { APPLICATION_STAGE, APPLICATION_STATUS } from "@/utils/constant";
 
+export type SponsorshipStatus = "OPEN" | "CLOSED" | "COMPLETED";
+
 export interface PublicSponsorshipResponse {
     id: string;
     name: string;
+    /** Sponsorship name with its batch number, built by the API. */
+    displayName: string;
+    batchNumber: number | null;
     sponsorName: string;
     academicYearStart: number;
     academicYearEnd: number;
-    durationFrom: string;
-    durationTo: string;
+    durationFrom: string | null;
+    durationTo: string | null;
     slot: number;
-    status: string;
+    status: SponsorshipStatus;
+    /** True only when active, OPEN and with free application slots (decided by the API). */
+    applicationOpen: boolean;
+    /** "Application Open" or "Application Closed", from the API. */
+    applicationStatusLabel: string;
     sponsorshipSchool: { schoolId: string; schoolName: string }[];
     sponsorshipRequirements: { fileId: string; fileName: string }[];
 }
@@ -33,8 +42,6 @@ export interface APISponsorhipPayload {
     sponsorshipSchool: string[];
 }
 
-
-export type SponsorshipStatus = "OPEN" | "CLOSED" | "COMPLETED";
 
 export interface APISponsorshipListResponse {
     id: string;
