@@ -8,6 +8,7 @@ import {
   FiCalendar,
   FiCheckCircle,
   FiDownload,
+  FiEye,
   FiFileText,
   FiHelpCircle,
   FiInfo,
@@ -38,6 +39,11 @@ type PanelItem = {
   imageUrl?: string;
   links?: PanelLink[];
   action?: PanelLink;
+  /** View (new tab) and Download buttons for a file served by the API host. */
+  fileActions?: {
+    viewHref: string;
+    downloadHref: string;
+  };
 };
 
 type PublicPageProps = {
@@ -145,23 +151,8 @@ export const pageContent: Record<string, PublicPageProps> = {
       // { label: "Appeal Forms", value: "3", icon: FiInfo, tone: "text-warning" },
       // { label: "Guides", value: "6", icon: FiHelpCircle, tone: "text-success" },
     ],
-    panels: [
-      {
-        title: "Scholarship Clearance Request",
-        description: "Use this form for campus clearance and scholarship status verification.",
-        meta: "Printable PDF",
-      },
-      {
-        title: "Certificate of Scholarship",
-        description: "Request certification for enrollment, billing, or external validation.",
-        meta: "Printable PDF",
-      },
-      {
-        title: "Appeal for Reconsideration",
-        description: "Submit appeals for incomplete, late, or contested application decisions.",
-        meta: "Printable PDF",
-      },
-    ],
+    // Filled at request time from the backend's /resources list.
+    panels: [],
     asideTitle: "Before Printing",
     asideItems: [
       "Use the latest posted version only.",
@@ -540,6 +531,28 @@ const PublicPage = ({
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {panel.fileActions && (
+                      <div className="mt-4 flex flex-wrap gap-3">
+                        <a
+                          href={panel.fileActions.viewHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`View ${panel.title}`}
+                          className="inline-flex items-center gap-2 rounded-sm border border-primary px-5 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white"
+                        >
+                          <FiEye />
+                          View
+                        </a>
+                        <a
+                          href={panel.fileActions.downloadHref}
+                          aria-label={`Download ${panel.title}`}
+                          className="inline-flex items-center gap-2 rounded-sm bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-opacity-90"
+                        >
+                          <FiDownload />
+                          Download
+                        </a>
+                      </div>
                     )}
                     {panel.action && (
                       <Link

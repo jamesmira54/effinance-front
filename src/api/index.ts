@@ -17,3 +17,4 @@ export { default as PublicAnnouncementsAPIService } from './public-announcements
 export { default as DocumentTrackingAPIService } from './document-tracking-api';
 export { default as ReportAPIService } from './report-api';
 export { default as NotificationAPIService } from './notification-api';
+export { default as ResourcesAPIService } from './resources-api';
