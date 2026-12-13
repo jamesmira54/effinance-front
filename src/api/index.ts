@@ -16,3 +16,4 @@ export { default as PublicSponsorshipAPIService } from './public-sponsorships-ap
 export { default as PublicAnnouncementsAPIService } from './public-announcements-api';
 export { default as DocumentTrackingAPIService } from './document-tracking-api';
 export { default as ReportAPIService } from './report-api';
+export { default as NotificationAPIService } from './notification-api';
