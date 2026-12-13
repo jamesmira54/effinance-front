@@ -94,8 +94,10 @@ export const safeRedirectPath = (value: string | null | undefined): string | nul
   try {
     const base = "http://same-site.invalid";
     const url = new URL(value, base);
-    if (url.origin !== base) return null;
-    return `${url.pathname}${url.search}${url.hash}`;
+    // Dot segments can normalize "/.//host" into "//host", so the output is checked as well as the input.
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    if (url.origin !== base || path.startsWith("//")) return null;
+    return path;
   } catch {
     return null;
   }
