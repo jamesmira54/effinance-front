@@ -26,6 +26,7 @@ const StyledModal = styled(Modal)`
 interface serverDataProps {
     sponsorships: APISponsorshipListResponse[];
     studentId: string | null;
+    applyId?: string | null;
 }
 
 const RecommendedListing: React.FC<{serverData: serverDataProps}> = ({
@@ -49,6 +50,19 @@ const RecommendedListing: React.FC<{serverData: serverDataProps}> = ({
     const [showAlert, setShowAlert] = useState<boolean>(false);
     const [selectedItem, setSelectedItem] = useState<APISponsorshipListResponse>({} as APISponsorshipListResponse);
     const [openFormModal, setOpenFormModal] = useState<boolean>(false);
+    const [applyNotice, setApplyNotice] = useState<string | null>(null);
+
+    // Arriving from an announcement's Apply Now: open that grant's apply confirmation.
+    useEffect(() => {
+        const applyId = serverData.applyId;
+        if (!applyId) return;
+        if (serverData.sponsorships?.some((sponsorship) => sponsorship.id === applyId)) {
+            onApply(studentId, applyId);
+        } else {
+            setApplyNotice("The grant from that announcement is not open for this account to apply to right now.");
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const columns: TableColumn<APISponsorshipListResponse>[] = useMemo(() => [
         { name: "Financial Assistance Name", selector: (row:APISponsorshipListResponse) => row.name, sortable: true,
@@ -150,6 +164,11 @@ const RecommendedListing: React.FC<{serverData: serverDataProps}> = ({
     return (
         <Fragment>
             <div className="max-w-full overflow-x-auto">
+                {applyNotice && (
+                    <div className="mt-5">
+                        <Alert variant="info" title="Not available" message={applyNotice} showLink={false} />
+                    </div>
+                )}
                 {showAlert && (
                     <div className="mt-5">
                         <Alert 

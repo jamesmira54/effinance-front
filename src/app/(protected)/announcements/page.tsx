@@ -8,6 +8,7 @@ import Breadcrumb from "@/components/Breadcrumbs/Breadcrumb";
 import AnnouncementsList from "@/screens/announcements/AnnouncementsList";
 import { APISponsorshipListResponse } from "@/types/sponsorship.types";
 import { AnnouncementsListProps } from "@/types";
+import { apiErrorMessage } from "@/utils/helpers";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -19,56 +20,48 @@ const AnnouncementsAPI = new AnnouncementsAPIService();
 const SponsorshipsAPI = new SponsorshipAPIService();
 const AddressAPI = new AddressAPIService();
 
-const fetchUserSession = async () => {
-  return await authAPI.me();
-};
-
-const getAnnouncementsData = async () => {
-  const response = await AnnouncementsAPI.getAnnouncements({
+// Staff manage the announcements they posted; the server picks a student's by municipality.
+const getAnnouncementsData = async (isStudent: boolean) => {
+  return await AnnouncementsAPI.getAnnouncements({
     offset: 0,
     limit: 50,
-    mine: true,
+    ...(isStudent ? {} : { mine: true }),
   });
-  return response;
 };
 
-const getAllProvinces = async () => {
-  return await AddressAPI.getAllProvinces();
+const getOpenSponsorships = async (): Promise<APISponsorshipListResponse[]> => {
+  try {
+    const sponsorships = await SponsorshipsAPI.getAllSponsorships(undefined, { openOnly: true });
+    return Array.isArray(sponsorships) ? sponsorships : [];
+  } catch (error) {
+    console.error("Failed to fetch sponsorships:", error);
+    return [];
+  }
 };
 
 const Announcements = async () => {
-  const announcementsData = await getAnnouncementsData();
-  let allSponsorships: APISponsorshipListResponse[] = [];
+  const userDetails = await authAPI.me();
+  const isStudent = userDetails?.studentId != null;
+
+  let announcements: AnnouncementsListProps[] = [];
+  let loadError: string | null = null;
   try {
-    const sponsorships = await SponsorshipsAPI.getAllSponsorships();
-    allSponsorships = Array.isArray(sponsorships) ? sponsorships : [];
+    const response = await getAnnouncementsData(isStudent);
+    announcements = Array.isArray(response) ? response : [];
   } catch (error) {
-    console.error("Failed to fetch sponsorships:", error);
-    allSponsorships = [];
-  }
-  const provinces = await getAllProvinces();
-
-  let finalAnnouncementsData: AnnouncementsListProps[] = [];
-
-  if (announcementsData) {
-    announcementsData.forEach((announcement: any) => {
-      const sponsorship = allSponsorships.find(
-        (sponsorship: any) => sponsorship.id === announcement.sponsorshipId,
-      );
-      if (sponsorship) {
-        announcement.sponsorshipName = sponsorship.name;
-      }
-      finalAnnouncementsData.push(announcement);
-    });
+    loadError = apiErrorMessage(error, "Announcements could not be loaded. Please try again later.");
   }
 
-  const userDetails = await fetchUserSession();
+  const [allSponsorships, provinces] = isStudent
+    ? [[], []]
+    : await Promise.all([getOpenSponsorships(), AddressAPI.getAllProvinces()]);
 
   const serverData = {
     userSession: userDetails || {},
-    announcements: finalAnnouncementsData || [],
+    announcements,
     provinces: provinces || [],
-    allSponsorships: allSponsorships || [],
+    allSponsorships,
+    loadError,
   };
 
   return (

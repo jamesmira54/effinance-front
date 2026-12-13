@@ -1,6 +1,6 @@
 import Button from "@/components/Button";
 import { AnnouncementDetailsProps } from "@/types";
-import { capitalized } from "@/utils/helpers";
+import { capitalized, fileUrl } from "@/utils/helpers";
 import { IoEyeOutline } from "react-icons/io5";
 
 const AnnouncementsView: React.FC<{details: AnnouncementDetailsProps}> = ({
@@ -8,7 +8,7 @@ const AnnouncementsView: React.FC<{details: AnnouncementDetailsProps}> = ({
 }) => {
 
     const openFile = (path: string) => {
-        window.open(`${process.env.NEXT_PUBLIC_API_URL}/${path}`, "_blank", "noopener,noreferrer");
+        window.open(fileUrl(path), "_blank", "noopener,noreferrer");
     }
 
     return (

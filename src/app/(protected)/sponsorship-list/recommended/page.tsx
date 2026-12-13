@@ -25,14 +25,16 @@ const getAvailableSponsorships = async (studentId: string | null) => {
 }
 
 
-const RecommendedSponsorships = async () => {
+const RecommendedSponsorships = async ({ searchParams }: { searchParams: Promise<{ apply?: string | string[] }> }) => {
+  const { apply } = await searchParams;
   const getUserSession = await fetchUserSession();
   const studentId = getUserSession.studentId;
   const sponsorships = await getAvailableSponsorships(studentId);
 
   const serverData = {
       sponsorships: sponsorships,
-      studentId: studentId
+      studentId: studentId,
+      applyId: typeof apply === "string" ? apply : null,
   };
 
   return (

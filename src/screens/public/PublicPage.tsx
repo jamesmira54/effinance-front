@@ -12,6 +12,7 @@ import {
   FiHelpCircle,
   FiInfo,
   FiMapPin,
+  FiPaperclip,
   FiPhone,
   FiShield,
   FiUsers,
@@ -25,10 +26,18 @@ type StatItem = {
   tone: string;
 };
 
+type PanelLink = {
+  label: string;
+  href: string;
+};
+
 type PanelItem = {
   title: string;
   description: string;
   meta: string;
+  imageUrl?: string;
+  links?: PanelLink[];
+  action?: PanelLink;
 };
 
 type PublicPageProps = {
@@ -43,6 +52,7 @@ type PublicPageProps = {
   stats: StatItem[];
   panels: PanelItem[];
   panelTitle?: string;
+  panelLayout?: "list" | "cards";
   asideTitle: string;
   asideItems: string[];
 };
@@ -390,9 +400,11 @@ const PublicPage = ({
   stats,
   panels,
   panelTitle,
+  panelLayout = "list",
   asideTitle,
   asideItems,
 }: PublicPageProps) => {
+  const isCards = panelLayout === "cards";
   return (
     <div>
       <section className="border-b border-stroke bg-white dark:border-strokedark dark:bg-boxdark">
@@ -479,21 +491,65 @@ const PublicPage = ({
             <h2 className="text-title-sm font-semibold text-black dark:text-white">
               {panelTitle || "Latest Information"}
             </h2>
-            <div className="mt-5 divide-y divide-stroke dark:divide-strokedark">
-              {panels.map((panel) => (
-                <article key={panel.title} className="py-5 first:pt-0 last:pb-0">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                      <h3 className="font-semibold text-black dark:text-white">
-                        {panel.title}
-                      </h3>
-                      <p className="mt-2 whitespace-pre-line text-sm leading-6 text-body dark:text-bodydark">
-                        {panel.description}
-                      </p>
+            <div
+              className={
+                isCards
+                  ? "mt-5 flex flex-col gap-6"
+                  : "mt-5 divide-y divide-stroke dark:divide-strokedark"
+              }
+            >
+              {panels.map((panel, index) => (
+                <article
+                  key={`${panel.title}-${index}`}
+                  className={
+                    isCards
+                      ? "overflow-hidden rounded-sm border border-stroke dark:border-strokedark"
+                      : "py-5 first:pt-0 last:pb-0"
+                  }
+                >
+                  {panel.imageUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element -- served by the API host, which next/image is not configured for
+                    <img src={panel.imageUrl} alt={panel.title} className="max-h-80 w-full object-cover" />
+                  )}
+                  <div className={isCards ? "p-5" : undefined}>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <h3 className="font-semibold text-black dark:text-white">
+                          {panel.title}
+                        </h3>
+                        <p className="mt-2 whitespace-pre-line text-sm leading-6 text-body dark:text-bodydark">
+                          {panel.description}
+                        </p>
+                      </div>
+                      <span className="inline-flex flex-shrink-0 rounded-sm bg-gray px-3 py-1 text-xs font-medium text-primary dark:bg-meta-4 dark:text-white">
+                        {panel.meta}
+                      </span>
                     </div>
-                    <span className="inline-flex flex-shrink-0 rounded-sm bg-gray px-3 py-1 text-xs font-medium text-primary dark:bg-meta-4 dark:text-white">
-                      {panel.meta}
-                    </span>
+                    {panel.links && panel.links.length > 0 && (
+                      <ul className="mt-4 space-y-1">
+                        {panel.links.map((link) => (
+                          <li key={link.href}>
+                            <a
+                              href={link.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+                            >
+                              <FiPaperclip /> {link.label}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {panel.action && (
+                      <Link
+                        href={panel.action.href}
+                        className="mt-4 inline-flex items-center gap-2 rounded-sm bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-opacity-90"
+                      >
+                        {panel.action.label}
+                        <FiArrowRight />
+                      </Link>
+                    )}
                   </div>
                 </article>
               ))}
