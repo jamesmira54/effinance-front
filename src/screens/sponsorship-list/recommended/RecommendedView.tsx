@@ -8,7 +8,7 @@ const RecommendedView: React.FC<{details: APISponsorshipListResponse}> = ({
         <>
             <div className="flex flex-col mb-4 gap-6 xl:flex-row">
                 <div className="w-full">
-                    <p>Name: <span className="font-bold">{details.name}</span></p>
+                    <p>Name: <span className="font-bold">{details.displayName || details.name}</span></p>
                 </div>
             </div>
             <div className="flex flex-col mb-4 gap-6 xl:flex-row">

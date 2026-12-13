@@ -21,6 +21,8 @@ export interface SponsorshipFormProps {
 export interface SponsorshipDetailsProps {
     id: string;
     name: string;
+    /** Sponsorship name with its batch number, built by the API. */
+    displayName?: string;
     sponsorId: string;
     sponsorName: string;
     coordinatorId: string;

@@ -36,7 +36,7 @@ const ScheduleForm = ({ sponsorships, initialData, onSuccess }: {
 }) => {
   const scheduleAPI = new ScheduleAPIService();
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
-  const sponsorshipOptions = sponsorships.map((item) => ({ value: item.id, label: item.name }));
+  const sponsorshipOptions = sponsorships.map((item) => ({ value: item.id, label: item.displayName || item.name }));
   const scheduleTypeOptions = [{ value: "TEST", label: "Exam" }, { value: "INTERVIEW", label: "Interview" }];
   const examinationTypeOptions = [{ value: "ONSITE", label: "Onsite" }, { value: "ONLINE", label: "Online" }];
   const initialStart = toLocalDateParts(initialData?.startDate);

@@ -65,9 +65,9 @@ const RecommendedListing: React.FC<{serverData: serverDataProps}> = ({
     }, []);
 
     const columns: TableColumn<APISponsorshipListResponse>[] = useMemo(() => [
-        { name: "Financial Assistance Name", selector: (row:APISponsorshipListResponse) => row.name, sortable: true,
+        { name: "Financial Assistance Name", selector: (row:APISponsorshipListResponse) => row.displayName || row.name, sortable: true,
             cell: (row: APISponsorshipListResponse) => (
-                <Button variants="text" onClick={() => { setSelectedItem(row); setOpenFormModal(true); }}><span className="text-primary">{row.name}</span></Button>
+                <Button variants="text" onClick={() => { setSelectedItem(row); setOpenFormModal(true); }}><span className="text-primary">{row.displayName || row.name}</span></Button>
             )
         },
         { name: "Sponsor", selector: (row:APISponsorshipListResponse) => row.sponsorName },

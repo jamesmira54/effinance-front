@@ -107,7 +107,7 @@ const CriteriaCustomInput: React.FC<{ serverData: serverDataProps }> = ({ server
     return (
         <form onSubmit={formik.handleSubmit}>
             <h2 className="text-title-md2 font-semibold text-black dark:text-white mb-4">
-                {serverData.sponsorshipDetails.name}
+                {serverData.sponsorshipDetails.displayName || serverData.sponsorshipDetails.name}
             </h2>
             <Button startIcon={<IoIosArrowRoundBack/>} onClick={handleBack} className="mb-4" variants={'text'}>Go Back</Button>
             {showAlert &&

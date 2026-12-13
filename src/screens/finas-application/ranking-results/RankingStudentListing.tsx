@@ -49,7 +49,7 @@ const RankingStudentListing: React.FC<{serverData: serverDataProps}> = ({
 
 
     const columns: TableColumn<APISponsorshipListResponse>[] = useMemo(() => [
-        { name: "Financial Assistance Name", selector: (row:APISponsorshipListResponse) => row.name, sortable: true },
+        { name: "Financial Assistance Name", selector: (row:APISponsorshipListResponse) => row.displayName || row.name, sortable: true },
         { name: "Sponsor", selector: (row:APISponsorshipListResponse) => row.sponsorName },
         { name: "Duration", width: '300px', selector: (row:APISponsorshipListResponse) => (
             `${FormattedDate(row.durationFrom)} - ${FormattedDate(row.durationTo)}`

@@ -27,7 +27,7 @@ export const getTrackFormOptions = async (): Promise<TrackFormOptions> => {
     purposes: toOptions(purposes?.data ?? []),
     offices: toOptions(offices?.data ?? []),
     sponsorships: (sponsorships || []).map((sponsorship) => ({
-      label: `${sponsorship.name} - Batch ${sponsorship.batchNumber}`,
+      label: sponsorship.displayName || `${sponsorship.name} - Batch ${sponsorship.batchNumber}`,
       value: sponsorship.id,
     })),
   };

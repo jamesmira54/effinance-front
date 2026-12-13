@@ -230,7 +230,7 @@ export default function CriteriaSetup({ serverData }: CriteriaSetupProps) {
   return (
     <div className="p-4 space-y-6">
       <h2 className="text-title-md2 font-semibold text-black dark:text-white">
-        {sponsorshipDetails.name}
+        {sponsorshipDetails.displayName || sponsorshipDetails.name}
       </h2>
       <Button startIcon={<IoIosArrowRoundBack/>} onClick={handleBack} variants={'text'}>Go Back</Button>
       {showAlert && (
