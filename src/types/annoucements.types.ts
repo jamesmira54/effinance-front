@@ -15,14 +15,29 @@ export type PublicAnnouncementsListResponse = {
     total: number;
 };
 
+export interface AnnouncementListFile {
+    id: string;
+    fileName: string;
+    path: string;
+    mimeType: string | null;
+}
+
+export interface AnnouncementSponsorshipSummary {
+    id: string;
+    name: string;
+    batchNumber: number;
+    displayName: string;
+}
+
 export interface AnnouncementsListProps {
     id: string;
     title: string;
     content: string;
     caption: string;
-    sponsorshipId: string;
-    sponsorshipName?: string;
+    sponsorshipId: string | null;
     date_posted?: string | null;
+    files: AnnouncementListFile[];
+    sponsorship: AnnouncementSponsorshipSummary | null;
 }
 
 

@@ -8,7 +8,8 @@ import { APISponsorshipListResponse } from "@/types/sponsorship.types";
 import { AddressAPIService, AnnouncementsAPIService } from "@/api";
 import Throbber from "@/components/common/Throbber";
 import Alert from "@/components/Alert";
-import { AnnouncementCreatePayload, AnnouncementDetailsProps } from "@/types";
+import { AnnouncementCreatePayload, AnnouncementDetailsProps, AnnouncementSponsorshipSummary } from "@/types";
+import { apiErrorMessage } from "@/utils/helpers";
 import { useDropzone } from "react-dropzone";
 import { CityMunProps, ProvinceProps } from "../setup-manager/school/School.types";
 
@@ -20,10 +21,12 @@ interface selectOptionsData {
 const AnnouncementsForm: React.FC<
     {
         initialData:AnnouncementDetailsProps, 
+        currentSponsorship?: AnnouncementSponsorshipSummary | null,
         serverData: selectOptionsData, 
         onSuccess: (updatedItem: AnnouncementDetailsProps, isNew: boolean) => void;
     }> = ({
     initialData,
+    currentSponsorship,
     serverData,
     onSuccess
 }) => {
@@ -45,9 +48,13 @@ const AnnouncementsForm: React.FC<
     }));
 
     const sponsorshipOptions: SelectOption2[] = serverData.sponsorships.map((sponsorship) => ({
-        label: sponsorship.name,
+        label: sponsorship.displayName || sponsorship.name,
         value: sponsorship.id,
     }));
+    // Only open sponsorships are offered, but an existing link may be kept after its sponsorship closes.
+    if (initialData?.id && currentSponsorship && !sponsorshipOptions.some((option) => option.value === currentSponsorship.id)) {
+        sponsorshipOptions.unshift({ label: currentSponsorship.displayName, value: currentSponsorship.id });
+    }
 
     const initialValues = useMemo<AnnouncementCreatePayload>(() => ({
         title: initialData?.title || "",
@@ -120,7 +127,7 @@ const AnnouncementsForm: React.FC<
         }  catch (err: any) {
             setError(true);
             setShowAlert(true);
-            setErrorMessage(err.response?.data?.errorDetails?.errors[0].msg || "An error occurred.");
+            setErrorMessage(apiErrorMessage(err, "The announcement could not be saved. Please try again."));
         } finally {
             setSubmitting(false);
             setShowAlert(true);
@@ -181,7 +188,7 @@ const AnnouncementsForm: React.FC<
                     <Alert 
                     variant={isError ? 'error' : 'success'}
                     title={isError ? 'Error' : "Success!"}
-                    message={isError ? errorMessage : "Sponsorship Added/Updated Successfully!"}
+                    message={isError ? errorMessage : "Announcement saved successfully!"}
                     showLink={false} 
                     />
                 </div>

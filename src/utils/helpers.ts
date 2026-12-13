@@ -85,6 +85,15 @@ export const camelToCapitalized = (str: string) => {
     .replace(/^./, (char) => char.toUpperCase());
 }
 /** Readable backend message: errorDetails string, first validator message, or the fallback. */
+/** Returns `value` only when it is a same-site path, so a `redirect` parameter cannot send users off-site. */
+export const safeRedirectPath = (value: string | null | undefined): string | null => {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return null;
+  return value;
+};
+
+/** Absolute URL of a file the API serves from its uploads folder. */
+export const fileUrl = (path: string) => `${process.env.NEXT_PUBLIC_API_URL}/${path}`;
+
 export const apiErrorMessage = (error: any, fallback: string): string => {
   const details = error?.response?.data?.errorDetails;
   if (typeof details === "string" && details) return details;
