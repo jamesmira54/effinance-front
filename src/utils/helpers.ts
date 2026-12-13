@@ -84,16 +84,27 @@ export const camelToCapitalized = (str: string) => {
     .replace(/([A-Z])/g, ' $1')
     .replace(/^./, (char) => char.toUpperCase());
 }
-/** Readable backend message: errorDetails string, first validator message, or the fallback. */
-/** Returns `value` only when it is a same-site path, so a `redirect` parameter cannot send users off-site. */
+/**
+ * Returns `value` only when it is a same-site path, so a `redirect` parameter cannot send users off-site.
+ * Backslashes and control characters are rejected because browsers drop or reinterpret them when parsing URLs.
+ */
 export const safeRedirectPath = (value: string | null | undefined): string | null => {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return null;
-  return value;
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
+  if (/[\\\u0000-\u001F\u007F]/.test(value)) return null;
+  try {
+    const base = "http://same-site.invalid";
+    const url = new URL(value, base);
+    if (url.origin !== base) return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return null;
+  }
 };
 
 /** Absolute URL of a file the API serves from its uploads folder. */
 export const fileUrl = (path: string) => `${process.env.NEXT_PUBLIC_API_URL}/${path}`;
 
+/** Readable backend message: errorDetails string, first validator message, or the fallback. */
 export const apiErrorMessage = (error: any, fallback: string): string => {
   const details = error?.response?.data?.errorDetails;
   if (typeof details === "string" && details) return details;

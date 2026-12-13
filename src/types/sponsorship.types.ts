@@ -37,7 +37,7 @@ export interface APISponsorhipPayload {
 export interface APISponsorshipListResponse {
     id: string;
     name: string;
-    /** "<name> — Batch <n>" from the API. */
+    /** Sponsorship name with its batch number, built by the API. */
     displayName?: string;
     sponsorId: string;
     sponsorName: string;
