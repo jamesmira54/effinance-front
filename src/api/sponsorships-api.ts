@@ -15,10 +15,10 @@ export default class SponsorshipAPIService extends AxiosAPI implements Sponsorsh
         SponsorshipAPIService._instance = this;
     }
 
-    async getAllSponsorships(sponsorshipId?: string) {
+    async getAllSponsorships(sponsorshipId?: string, params?: { openOnly?: boolean }) {
         try {
             const query = sponsorshipId ? `/${sponsorshipId}` : "";
-            const response = await this.get({ path: `/coordinator${query}` });
+            const response = await this.get({ path: `/coordinator${query}`, params });
             return response;
         } catch (error) {
             console.error("Failed to fetch all sponsorships", error);

@@ -6,9 +6,10 @@ export const metadata: Metadata = {
   title: "Sign-In | Efinas",
 };
 
-const LoginPage = async () => {
+const LoginPage = async ({ searchParams }: { searchParams: Promise<{ redirect?: string | string[] }> }) => {
+  const { redirect } = await searchParams;
   return (
-    <SignIn/>
+    <SignIn redirect={typeof redirect === "string" ? redirect : undefined}/>
   );
 };
 

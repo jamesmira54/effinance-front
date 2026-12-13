@@ -12,9 +12,10 @@ import Throbber from "@/components/common/Throbber";
 import { AuthAPIService } from "@/api";
 import { useLoader } from "@/context/LoaderContext";
 import { USER_ROLE } from "@/utils/constant";
+import { safeRedirectPath } from "@/utils/helpers";
 
 
-const SignIn: React.FC = () => {
+const SignIn: React.FC<{ redirect?: string }> = ({ redirect }) => {
 
   const router = useRouter();
   const [loading, setLoading] = useState<boolean>(false);
@@ -30,7 +31,10 @@ const SignIn: React.FC = () => {
       const response = await authAPI.login(values);
       // Only these roles may load the dashboard; others (e.g. DTS Officer) work from Document Tracking.
       const dashboardRoles: string[] = [USER_ROLE.ADMIN, USER_ROLE.COORDINATOR, USER_ROLE.SPONSOR];
-      if(response.studentId !== null) {
+      const redirectPath = safeRedirectPath(redirect);
+      if(redirectPath) {
+        router.push(redirectPath);
+      } else if(response.studentId !== null) {
         router.push("/announcements");
       } else if(dashboardRoles.includes(response.permissions?.[0]?.roleName ?? USER_ROLE.ADMIN)) {
         router.push("/dashboard");
