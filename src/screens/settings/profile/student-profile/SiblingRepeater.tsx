@@ -1,141 +1,114 @@
-import React, { useEffect, useRef, useState } from "react";
-import { SiblingRequest } from "@/types";
+import React from "react";
 import Input from "@/components/Inputs/Input";
+import Select from "@/components/Inputs/Select/Select";
 import CheckBox from "@/components/Checkboxes";
+import { SiblingFormRow } from "./StudentProfile.types";
 
-const emptySibling: SiblingRequest = {
-  studentId: "",
+const SIBLING_STATUS_OPTIONS = ["Single", "Married", "Widowed", "Divorced"].map((status) => ({
+  value: status,
+  label: status,
+}));
+
+const emptySibling: SiblingFormRow = {
   siblingName: "",
-  siblingBdate: new Date(),
-  siblingAge: 0,
+  siblingBdate: "",
   siblingStatus: "",
   livingWithParents: false,
   ownHouse: false,
 };
 
+const ageFromBirthdate = (birthdate: string): number | "" => {
+  if (!birthdate) return "";
+  const born = new Date(`${birthdate}T00:00:00`);
+  if (Number.isNaN(born.getTime())) return "";
+  const today = new Date();
+  let age = today.getFullYear() - born.getFullYear();
+  const birthdayPassed =
+    today.getMonth() > born.getMonth() ||
+    (today.getMonth() === born.getMonth() && today.getDate() >= born.getDate());
+  if (!birthdayPassed) age -= 1;
+  return age < 0 ? "" : age;
+};
+
 interface SiblingRepeaterProps {
-    siblingsSet: SiblingRequest[];
-    setSiblingsInit?: (siblings: SiblingRequest[]) => void;
-    studentId: string;
+  siblings: SiblingFormRow[];
+  onChange: (siblings: SiblingFormRow[]) => void;
 }
 
+const SiblingRepeater: React.FC<SiblingRepeaterProps> = ({ siblings, onChange }) => {
+  const updateSibling = <K extends keyof SiblingFormRow>(index: number, field: K, value: SiblingFormRow[K]) => {
+    onChange(siblings.map((sibling, i) => (i === index ? { ...sibling, [field]: value } : sibling)));
+  };
 
-const SiblingRepeater: React.FC<SiblingRepeaterProps> = ({ siblingsSet, setSiblingsInit, studentId }) => {
-    const [siblings, setSiblings] = useState<SiblingRequest[]>([]);
-    const initialized = useRef(false);
+  const today = new Date().toISOString().split("T")[0];
 
-    // Initialize from props
-    useEffect(() => {
-        if (!initialized.current && siblingsSet && siblingsSet.length > 0) {
-        setSiblings(siblingsSet);
-        initialized.current = true;
-        }
-    }, [siblingsSet]);
-
-
-    // Sync with parent component if callback provided
-    useEffect(() => {
-        setSiblingsInit?.(siblings);
-    }, [siblings]);
-    
-    const handleChange = (index: number, field: keyof SiblingRequest, value: any) => {
-      const updatedSiblings = [...siblings];
-      (updatedSiblings[index][field] as typeof value) = value;
-      setSiblings(updatedSiblings);
-    };
-  
-    const addSibling = () => {
-      setSiblings([...siblings, { ...emptySibling }]);
-    };
-  
-    const removeSibling = (index: number) => {
-      const updatedSiblings = siblings.filter((_, i) => i !== index);
-      setSiblings(updatedSiblings);
-    };
-  
-    return (
-      <div className="space-y-6">
-        {siblings.map((sibling, index) => (
-          <div
-            key={index}
-            className="border p-4 rounded-lg shadow-sm space-y-4 bg-white"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-              <Input
-                type="text"
-                placeholder="Name"
-                value={studentId}
-                onChange={(e) => handleChange(index, "studentId", e.target.value)}
-                className="input"
+  return (
+    <div className="space-y-6">
+      {siblings.map((sibling, index) => (
+        <div key={index} className="space-y-4 rounded-lg border bg-white p-4 shadow-sm">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+            <Input
+              type="text"
+              label="Name"
+              placeholder="Name"
+              value={sibling.siblingName}
+              onChange={(e) => updateSibling(index, "siblingName", e.target.value)}
+            />
+            <Input
+              type="date"
+              label="Birthdate"
+              max={today}
+              value={sibling.siblingBdate}
+              onChange={(e) => updateSibling(index, "siblingBdate", e.target.value)}
+            />
+            <Input type="number" label="Age" placeholder="Age" value={ageFromBirthdate(sibling.siblingBdate)} readOnly />
+            <Select
+              label="Status"
+              placeholder="Status"
+              options={SIBLING_STATUS_OPTIONS}
+              isMultiple={false}
+              value={SIBLING_STATUS_OPTIONS.find((opt) => opt.value === sibling.siblingStatus) || null}
+              onChange={(option) => updateSibling(index, "siblingStatus", option ? (option as { value: string }).value : "")}
+            />
+            <div className="flex items-center gap-2">
+              <CheckBox
+                name={`livingWithParents-${index}`}
+                checked={sibling.livingWithParents}
+                onChange={(val) => updateSibling(index, "livingWithParents", val)}
               />
-              <Input
-                type="text"
-                placeholder="Name"
-                value={sibling.siblingName || ""}
-                onChange={(e) => handleChange(index, "siblingName", e.target.value)}
-                className="input"
-              />
-              <Input
-                type="date"
-                placeholder="Birthdate"
-                value={sibling.siblingBdate ? sibling.siblingBdate.toISOString().split("T")[0] : ""}
-                onChange={(e) => handleChange(index, "siblingBdate", new Date(e.target.value))}
-                className="input"
-              />
-              <Input
-                type="number"
-                placeholder="Age"
-                value={sibling.siblingAge || ""}
-                onChange={(e) => handleChange(index, "siblingAge", parseInt(e.target.value) || 0)}
-                className="input"
-              />
-              <Input
-                type="text"
-                placeholder="Status"
-                value={sibling.siblingStatus || ""}
-                onChange={(e) => handleChange(index, "siblingStatus", e.target.value)}
-                className="input"
-              />
-              <div className="flex items-center gap-2">
-                <CheckBox
-                    name="livingWithParents"
-                    checked={!!sibling.livingWithParents}
-                    onChange={(val) => handleChange(index, "livingWithParents", val)}
-                />
-                <label>Living With Parents</label>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckBox
-                    name="ownHouse"
-                    checked={!!sibling.ownHouse}
-                    onChange={(val) => handleChange(index, "ownHouse", val)}
-                />
-                <label>Own House</label>
-              </div>
+              <label>Living With Parents</label>
             </div>
-  
-            <div className="text-right">
-              {siblings.length > 0 && (
-                <button
-                  onClick={() => removeSibling(index)}
-                  className="text-red-500 hover:underline text-sm"
-                >
-                  Remove
-                </button>
-              )}
+            <div className="flex items-center gap-2">
+              <CheckBox
+                name={`ownHouse-${index}`}
+                checked={sibling.ownHouse}
+                onChange={(val) => updateSibling(index, "ownHouse", val)}
+              />
+              <label>Own House</label>
             </div>
           </div>
-        ))}
-  
-        <button
-          type="button"
-          onClick={addSibling}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg shadow hover:bg-blue-700 transition"
-        >
-          Add Sibling
-        </button>
-      </div>
-    );
-  };
-  
-  export default SiblingRepeater;
+
+          <div className="text-right">
+            <button
+              type="button"
+              onClick={() => onChange(siblings.filter((_, i) => i !== index))}
+              className="text-sm text-red-500 hover:underline"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      ))}
+
+      <button
+        type="button"
+        onClick={() => onChange([...siblings, { ...emptySibling }])}
+        className="rounded-lg bg-blue-600 px-4 py-2 text-white shadow transition hover:bg-blue-700"
+      >
+        Add Sibling
+      </button>
+    </div>
+  );
+};
+
+export default SiblingRepeater;

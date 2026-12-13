@@ -57,7 +57,6 @@ export interface APIStudentListResponse {
     g12AwardHonor?: string;
     g12Organization?: string;
     g12YearOfGraduation?: number;
-    g12SchoolId?: string;
     g12SchoolName?: string;
     collegeProgramName?: string;
     collegeYearLevel?: number;
@@ -89,7 +88,8 @@ export interface APIStudentListResponse {
     numberOfSiblings: number;
     emergencyContactName2: string;
     emergencyContactNumber2: string;
-    gwa?: number;
+    shsGwa: number | null;
+    collegeGwa: number | null;
     siblings?: SiblingRequest[];
 }
 
@@ -97,7 +97,7 @@ export interface APIStudentListResponse {
 export interface SiblingRequest {
     studentId: string;
     siblingName: string;
-    siblingBdate: Date;
+    siblingBdate: string;
     siblingAge: number;
     siblingStatus: string;
     livingWithParents: boolean;

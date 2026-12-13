@@ -5,20 +5,51 @@ import Select from "@/components/Inputs/Select/Select";
 import { SelectOption, SelectOption2 } from "@/components/Inputs/Select/Select.types";
 import { useFormik } from "formik";
 import * as Yup from "yup";
-import { StudentProfileFormProps } from "./StudentProfile.types";
-import { APIStudentListResponse } from "@/types";
+import { SiblingFormRow, StudentProfileFormProps } from "./StudentProfile.types";
+import { APIStudentListResponse, SiblingRequest } from "@/types";
 import CheckBox from "@/components/Checkboxes";
 import Collapsible from "@/components/Collapsible";
 import SiblingRepeater from "./SiblingRepeater";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AddressAPIService, StudentAPIService } from "@/api";
 import { useRouter } from "next/navigation";
 import Throbber from "@/components/common/Throbber";
 import Alert from "@/components/Alert";
 import { IoIosArrowRoundBack } from "react-icons/io";
 import Button from "@/components/Button";
+import { apiErrorMessage } from "@/utils/helpers";
 import { BrgyProps, CityMunProps, ProvinceProps, RegionProps, SchoolDataProps } from "@/screens/setup-manager/school/School.types";
 
+
+const sameId = (a: unknown, b: unknown) => a != null && b != null && String(a) === String(b);
+
+// Blank GWA inputs are sent as null, which the backend stores as "not provided".
+const gwaSchema = (min: number, max: number, message: string) =>
+    Yup.number()
+        .transform((value, original) => (original === "" || original === null ? null : value))
+        .nullable()
+        .typeError(message)
+        .min(min, message)
+        .max(max, message);
+
+const toGwa = (value: number | string | null) => (value === "" || value == null ? null : Number(value));
+
+const toSiblingRow = (sibling: SiblingRequest): SiblingFormRow => ({
+    siblingName: sibling.siblingName ?? "",
+    siblingBdate: sibling.siblingBdate ? String(sibling.siblingBdate).split("T")[0] : "",
+    siblingStatus: sibling.siblingStatus ?? "",
+    livingWithParents: !!sibling.livingWithParents,
+    ownHouse: !!sibling.ownHouse,
+});
+
+// The backend can report the same validation message more than once, so show each one once.
+const profileErrorMessage = (err: any): string => {
+    const errors = err?.response?.data?.errorDetails?.errors;
+    if (Array.isArray(errors) && errors.length > 0) {
+        return Array.from(new Set(errors.map((e: { msg: string }) => e.msg))).join(" ");
+    }
+    return apiErrorMessage(err, "An error occurred while updating the profile.");
+};
 
 const genderOption: SelectOption[] = [
     { value: "Female", label: "Female" },
@@ -96,6 +127,13 @@ const StudentProfileForm: React.FC<
         value: school.id,
     }));
 
+    // The backend stores the Senior High school as free text, so it is selected by name.
+    const g12SchoolOptions: SelectOption[] = schools.map((school) => ({ label: school.name, value: school.name }));
+    const savedG12School = studentDetails.g12SchoolName;
+    if (savedG12School && !g12SchoolOptions.some(opt => opt.value === savedG12School)) {
+        g12SchoolOptions.unshift({ label: savedG12School, value: savedG12School });
+    }
+
     console.log("initial studentDetails:", studentDetails);
 
     const formik = useFormik<StudentProfileFormProps>({
@@ -141,7 +179,7 @@ const StudentProfileForm: React.FC<
             g12AwardHonor: studentDetails.g12AwardHonor,
             g12Organization: studentDetails.g12Organization,
             g12YearOfGraduation: studentDetails.g12YearOfGraduation,
-            g12SchoolId: studentDetails.g12SchoolId,
+            g12SchoolName: studentDetails.g12SchoolName,
             collegeProgramName: studentDetails.collegeProgramName,
             collegeYearLevel: studentDetails.collegeYearLevel,
             collegeAwardHonor: studentDetails.collegeAwardHonor,
@@ -168,8 +206,9 @@ const StudentProfileForm: React.FC<
             guardianIncome: studentDetails.guardianIncome,
             guardianMobileNumber: studentDetails.guardianMobileNumber,
             numberOfSiblings: studentDetails.numberOfSiblings,
-            siblings: studentDetails.siblings,
-            gwa: studentDetails.gwa
+            siblings: (studentDetails.siblings ?? []).map(toSiblingRow),
+            shsGwa: studentDetails.shsGwa ?? "",
+            collegeGwa: studentDetails.collegeGwa ?? "",
         },
         validateOnBlur: true,
         validateOnChange: true,
@@ -177,6 +216,8 @@ const StudentProfileForm: React.FC<
             firstName: Yup.string().required("Required Field!"),
             lastName: Yup.string().required("Required Field!"),
             email: Yup.string().email("Invalid email format").required("Required Field!"),
+            shsGwa: gwaSchema(75, 100, "Senior High GWA must be a number from 75 to 100"),
+            collegeGwa: gwaSchema(1, 5, "College GWA must be a number from 1.0 to 5.0"),
         }),
         onSubmit: (values, { setSubmitting }) => {
             submitHandler(values, setSubmitting);
@@ -185,7 +226,19 @@ const StudentProfileForm: React.FC<
         }
     });
 
-    const submitHandler = async (payload: StudentProfileFormProps, setSubmitting: (isSubmitting: boolean) => void) => {
+    const submitHandler = async (values: StudentProfileFormProps, setSubmitting: (isSubmitting: boolean) => void) => {
+        const payload = {
+            ...values,
+            shsGwa: toGwa(values.shsGwa),
+            collegeGwa: toGwa(values.collegeGwa),
+            siblings: values.siblings.map((sibling) => ({
+                name: sibling.siblingName,
+                birthdate: sibling.siblingBdate,
+                status: sibling.siblingStatus,
+                livingWithParents: sibling.livingWithParents,
+                ownHouse: sibling.ownHouse,
+            })),
+        };
         try {
             const response = await studentAPI.updateStudentProfile(studentDetails.studentId, payload);
             if(response){
@@ -196,7 +249,7 @@ const StudentProfileForm: React.FC<
         } catch (err: any) {
             setError(true);
             setShowAlert(true);
-            setErrorMessage(err.response?.data?.errorDetails?.errors[0].msg || "An error occurred while updating the profile.");
+            setErrorMessage(profileErrorMessage(err));
         } finally {
             setSubmitting(false);
             setShowAlert(true);
@@ -204,62 +257,34 @@ const StudentProfileForm: React.FC<
     }
 
 
-    const handlePermanetProvinceChange = async (option: SelectOption2 | null) => {
-        if (option) {
-          const cityMunData = await addressesAPI.getAllCities(option.value.provCode);
-    
-          setPermanentCityMunOptions(cityMunData.map((city: CityMunProps) => ({
+    const loadCityOptions = async (provCode: string | undefined, setOptions: (options: SelectOption2[]) => void) => {
+        setOptions([]);
+        if (!provCode) return;
+        const cityMunData = await addressesAPI.getAllCities(provCode);
+        setOptions(cityMunData.map((city: CityMunProps) => ({
             label: city.citymunDesc,
-            value: {
-              id: city.id,
-              citymunCode: city.citymunCode,
-            }
-          })));
-        }
-      };
-    
-      const handlePermanentCityMunChange = async (option: SelectOption2 | null) => {
-        if (option) {
-          const brgyData = await addressesAPI.getAllBarangays(option.value.citymunCode);
-    
-          setPermanentBrgyOptions(brgyData.map((brgy: BrgyProps) => ({
-            label: brgy.brgyDesc,
-            value: {
-              id: brgy.id,
-              brgyCode: brgy.brgyCode,
-            }
-          })));
-        }
-      };
+            value: { id: city.id, citymunCode: city.citymunCode },
+        })));
+    };
 
-
-       const handleCurrentProvinceChange = async (option: SelectOption2 | null) => {
-        if (option) {
-          const cityMunData = await addressesAPI.getAllCities(option.value.provCode);
-    
-          setCurrentCityMunOptions(cityMunData.map((city: CityMunProps) => ({
-            label: city.citymunDesc,
-            value: {
-              id: city.id,
-              citymunCode: city.citymunCode,
-            }
-          })));
-        }
-      };
-    
-      const handleCurrentCityMunChange = async (option: SelectOption2 | null) => {
-        if (option) {
-          const brgyData = await addressesAPI.getAllBarangays(option.value.citymunCode);
-    
-          setCurrentBrgyOptions(brgyData.map((brgy: BrgyProps) => ({
+    const loadBrgyOptions = async (citymunCode: string | undefined, setOptions: (options: SelectOption2[]) => void) => {
+        setOptions([]);
+        if (!citymunCode) return;
+        const brgyData = await addressesAPI.getAllBarangays(citymunCode);
+        setOptions(brgyData.map((brgy: BrgyProps) => ({
             label: brgy.brgyDesc,
-            value: {
-              id: brgy.id,
-              brgyCode: brgy.brgyCode,
-            }
-          })));
-        }
-      };
+            value: { id: brgy.id, brgyCode: brgy.brgyCode },
+        })));
+    };
+
+    // The city and barangay selects can only show a saved value once their option lists are loaded.
+    useEffect(() => {
+        loadCityOptions(studentDetails.permanentProvinceCode, setPermanentCityMunOptions);
+        loadBrgyOptions(studentDetails.permanentCitymunCode, setPermanentBrgyOptions);
+        loadCityOptions(studentDetails.currentProvinceCode, setCurrentCityMunOptions);
+        loadBrgyOptions(studentDetails.currentCitymunCode, setCurrentBrgyOptions);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     return(
         <>
@@ -551,37 +576,33 @@ const StudentProfileForm: React.FC<
                         <div className="w-full md:w-[48%] xl:w-1/3">
                             <Select 
                                 className="z-99"
-                                id="g12SchoolId"
-                                name="g12SchoolId"
+                                id="g12SchoolName"
+                                name="g12SchoolName"
                                 label="School" 
-                                options={schoolData} 
+                                options={g12SchoolOptions} 
                                 isMultiple={false} 
-                                value={schoolData.find(opt => opt.value === formik.values.g12SchoolId) || null}
+                                value={g12SchoolOptions.find(opt => opt.value === formik.values.g12SchoolName) || null}
                                 onChange={(option) => {
-                                    if (option) {
-                                        formik.setFieldValue("g12SchoolId", option.value);
-                                    } else {
-                                        formik.setFieldValue("g12SchoolId", null);
-                                    }
+                                    formik.setFieldValue("g12SchoolName", option ? option.value : null);
                                 }}
-                                error={formik.touched.g12SchoolId && formik.errors.g12SchoolId ? true : false}
-                                errorMessage={formik.errors.g12SchoolId}
+                                error={formik.touched.g12SchoolName && formik.errors.g12SchoolName ? true : false}
+                                errorMessage={formik.errors.g12SchoolName}
                             />
                         </div>
                     </div>
                     <div className="flex flex-col mb-4 gap-6 xl:flex-row">
                         <div className="w-full md:w-[48%] xl:w-1/3">
                             <Input 
-                                id="gwa"
-                                label="GWA" 
-                                type="text" 
-                                placeholder="GWA" 
-                                name="gwa"
-                                value={formik.values.gwa}
+                                id="shsGwa"
+                                label="Senior High GWA" 
+                                type="number" 
+                                placeholder="75 - 100" 
+                                name="shsGwa"
+                                value={formik.values.shsGwa ?? ""}
                                 onChange={formik.handleChange}
-                                onBlur={() => formik.handleBlur}
-                                error={formik.touched.gwa && formik.errors.gwa ? true : false}
-                                errorMessage={formik.errors.gwa}
+                                onBlur={() => formik.setFieldTouched("shsGwa")}
+                                error={formik.touched.shsGwa && formik.errors.shsGwa ? true : false}
+                                errorMessage={formik.errors.shsGwa}
                             />
                         </div>
                     </div>
@@ -663,7 +684,7 @@ const StudentProfileForm: React.FC<
                                 label="School" 
                                 options={schoolData} 
                                 isMultiple={false} 
-                                value={schoolData.find(opt => opt.value === formik.values.collegeSchoolId) || null}
+                                value={schoolData.find(opt => sameId(opt.value, formik.values.collegeSchoolId)) || null}
                                 onChange={(option) => {
                                     if (option) {
                                         formik.setFieldValue("collegeSchoolId", option.value);
@@ -673,6 +694,22 @@ const StudentProfileForm: React.FC<
                                 }}
                                 error={formik.touched.collegeSchoolId && formik.errors.collegeSchoolId ? true : false}
                                 errorMessage={formik.errors.collegeSchoolId}
+                            />
+                        </div>
+                    </div>
+                    <div className="flex flex-col mb-4 gap-6 xl:flex-row">
+                        <div className="w-full md:w-[48%] xl:w-1/3">
+                            <Input 
+                                id="collegeGwa"
+                                label="College GWA" 
+                                type="number" 
+                                placeholder="1.0 - 5.0" 
+                                name="collegeGwa"
+                                value={formik.values.collegeGwa ?? ""}
+                                onChange={formik.handleChange}
+                                onBlur={() => formik.setFieldTouched("collegeGwa")}
+                                error={formik.touched.collegeGwa && formik.errors.collegeGwa ? true : false}
+                                errorMessage={formik.errors.collegeGwa}
                             />
                         </div>
                     </div>
@@ -688,7 +725,7 @@ const StudentProfileForm: React.FC<
                                 label="Permanent Region" 
                                 options={regionData} 
                                 isMultiple={false} 
-                                value={regionData.find(opt => opt.value.id === formik.values.permanentRegionId) || null}
+                                value={regionData.find(opt => sameId(opt.value.id, formik.values.permanentRegionId)) || null}
                                 onChange={(option) => {
                                     if (option) {
                                         formik.setFieldValue("permanentRegionId", option.value.id);
@@ -709,16 +746,18 @@ const StudentProfileForm: React.FC<
                                 label="Permanent Province" 
                                 options={provinceData} 
                                 isMultiple={false} 
-                                value={provinceData.find(opt => opt.value.id === formik.values.permanentProvinceId) || null}
+                                value={provinceData.find(opt => sameId(opt.value.id, formik.values.permanentProvinceId)) || null}
                                 onChange={(option) => {
                                     if (option) {
                                         formik.setFieldValue("permanentProvinceId", option.value.id);
-                                        setPermanentCityMunOptions([]);
-                                        setPermanentBrgyOptions([]);
-                                        handlePermanetProvinceChange(option);
+                                        loadCityOptions(option.value.provCode, setPermanentCityMunOptions);
                                     } else {
-                                    formik.setFieldValue("permanentProvinceId", null);
+                                        formik.setFieldValue("permanentProvinceId", null);
+                                        setPermanentCityMunOptions([]);
                                     }
+                                    formik.setFieldValue("permanentCitymunId", null);
+                                    formik.setFieldValue("permanentBrgId", null);
+                                    setPermanentBrgyOptions([]);
                                 }}
                                 error={formik.touched.permanentProvinceId && formik.errors.permanentProvinceId ? true : false}
                                 errorMessage={formik.errors.permanentProvinceId}
@@ -734,15 +773,16 @@ const StudentProfileForm: React.FC<
                                 label="Permanent City/Muni." 
                                 options={permanentCityMunOptions} 
                                 isMultiple={false} 
-                                value={permanentCityMunOptions.find(opt => opt.value.id === formik.values.permanentCitymunId) || null}
+                                value={permanentCityMunOptions.find(opt => sameId(opt.value.id, formik.values.permanentCitymunId)) || null}
                                 onChange={(option) => {
                                 if (option) {
                                     formik.setFieldValue("permanentCitymunId", option.value.id);
-                                    setPermanentBrgyOptions([]);
-                                    handlePermanentCityMunChange(option);
+                                    loadBrgyOptions(option.value.citymunCode, setPermanentBrgyOptions);
                                 } else {
                                     formik.setFieldValue("permanentCitymunId", null);
+                                    setPermanentBrgyOptions([]);
                                 }
+                                formik.setFieldValue("permanentBrgId", null);
                                 }}
                                 error={formik.touched.permanentCitymunId && formik.errors.permanentCitymunId ? true : false}
                                 errorMessage={formik.errors.permanentCitymunId}
@@ -757,7 +797,7 @@ const StudentProfileForm: React.FC<
                                 label="Permanent Brgy." 
                                 options={permanentBrgyOptions} 
                                 isMultiple={false} 
-                                value={permanentBrgyOptions.find(opt => opt.value.id === formik.values.permanentBrgId) || null}
+                                value={permanentBrgyOptions.find(opt => sameId(opt.value.id, formik.values.permanentBrgId)) || null}
                                 onChange={(option) => {
                                 if (option) {
                                     formik.setFieldValue("permanentBrgId", option.value.id);
@@ -828,7 +868,7 @@ const StudentProfileForm: React.FC<
                                 label="Current Region" 
                                 options={regionData} 
                                 isMultiple={false} 
-                                value={regionData.find(opt => opt.value.id === formik.values.currentRegionId) || null}
+                                value={regionData.find(opt => sameId(opt.value.id, formik.values.currentRegionId)) || null}
                                 onChange={(option) => {
                                     if (option) {
                                         formik.setFieldValue("currentRegionId", option.value.id);
@@ -849,16 +889,18 @@ const StudentProfileForm: React.FC<
                                 label="Current Province" 
                                 options={provinceData} 
                                 isMultiple={false} 
-                                value={provinceData.find(opt => opt.value.id === formik.values.currentProvinceId) || null}
+                                value={provinceData.find(opt => sameId(opt.value.id, formik.values.currentProvinceId)) || null}
                                 onChange={(option) => {
                                     if (option) {
-                                    formik.setFieldValue("currentProvinceId", option.value.id);
-                                    setCurrentCityMunOptions([]);
-                                    setCurrentBrgyOptions([]);
-                                    handleCurrentProvinceChange(option);
+                                        formik.setFieldValue("currentProvinceId", option.value.id);
+                                        loadCityOptions(option.value.provCode, setCurrentCityMunOptions);
                                     } else {
-                                    formik.setFieldValue("currentProvinceId", null);
+                                        formik.setFieldValue("currentProvinceId", null);
+                                        setCurrentCityMunOptions([]);
                                     }
+                                    formik.setFieldValue("currentCitymunId", null);
+                                    formik.setFieldValue("currentBrgId", null);
+                                    setCurrentBrgyOptions([]);
                                 }}
                                 error={formik.touched.currentProvinceId && formik.errors.currentProvinceId ? true : false}
                                 errorMessage={formik.errors.currentProvinceId}
@@ -873,15 +915,16 @@ const StudentProfileForm: React.FC<
                                 label="Current City/Muni." 
                                 options={currentCityMunOptions} 
                                 isMultiple={false} 
-                                value={currentCityMunOptions.find(opt => opt.value.id === formik.values.currentCitymunId) || null}
+                                value={currentCityMunOptions.find(opt => sameId(opt.value.id, formik.values.currentCitymunId)) || null}
                                 onChange={(option) => {
                                 if (option) {
                                     formik.setFieldValue("currentCitymunId", option.value.id);
-                                    setCurrentBrgyOptions([]);
-                                    handleCurrentCityMunChange(option);
+                                    loadBrgyOptions(option.value.citymunCode, setCurrentBrgyOptions);
                                 } else {
                                     formik.setFieldValue("currentCitymunId", null);
+                                    setCurrentBrgyOptions([]);
                                 }
+                                formik.setFieldValue("currentBrgId", null);
                                 }}
                                 error={formik.touched.currentCitymunId && formik.errors.currentCitymunId ? true : false}
                                 errorMessage={formik.errors.currentCitymunId}
@@ -897,7 +940,7 @@ const StudentProfileForm: React.FC<
                                 label="Current Brgy." 
                                 options={currentBrgyOptions} 
                                 isMultiple={false} 
-                                value={currentBrgyOptions.find(opt => opt.value.id === formik.values.currentBrgId) || null}
+                                value={currentBrgyOptions.find(opt => sameId(opt.value.id, formik.values.currentBrgId)) || null}
                                 onChange={(option) => {
                                 if (option) {
                                     formik.setFieldValue("currentBrgId", option.value.id);
@@ -1412,7 +1455,7 @@ const StudentProfileForm: React.FC<
                             />
                         </div>
                     </div>
-                    <SiblingRepeater studentId={studentDetails.studentId} siblingsSet={formik.values.siblings ?? []} setSiblingsInit={(siblings) => formik.setFieldValue('siblings', siblings)} />
+                    <SiblingRepeater siblings={formik.values.siblings} onChange={(siblings) => formik.setFieldValue('siblings', siblings)} />
                 </Collapsible>
 
                 <div className="flex justify-end mt-5">

@@ -381,6 +381,14 @@ const StudentProfile: React.FC<{
                     {studentDetails.g12YearOfGraduation}
                   </p>
                 </div>
+                <div>
+                  <p className="text-gray-500 dark:text-gray-400 mb-2 text-xs leading-normal">
+                    Senior High GWA
+                  </p>
+                  <p className="text-sm font-medium text-form-strokedark dark:text-white/90">
+                    {studentDetails.shsGwa}
+                  </p>
+                </div>
               </div>
 
               <h4 className="mt-3 text-lg font-semibold text-form-strokedark dark:text-white/90 lg:mb-6">
@@ -430,10 +438,10 @@ const StudentProfile: React.FC<{
                 </div>
                 <div>
                   <p className="text-gray-500 dark:text-gray-400 mb-2 text-xs leading-normal">
-                    GWA
+                    College GWA
                   </p>
                   <p className="text-sm font-medium text-form-strokedark dark:text-white/90">
-                    {studentDetails.gwa}
+                    {studentDetails.collegeGwa}
                   </p>
                 </div>
               </div>

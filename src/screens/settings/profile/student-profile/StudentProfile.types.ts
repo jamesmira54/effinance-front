@@ -1,5 +1,13 @@
 import { SelectOption } from "@/components/Inputs/Select/Select.types";
-import { SiblingRequest } from "@/types";
+
+/** One editable sibling row; `siblingBdate` is YYYY-MM-DD. Age is derived by the server. */
+export interface SiblingFormRow {
+  siblingName: string;
+  siblingBdate: string;
+  siblingStatus: string;
+  livingWithParents: boolean;
+  ownHouse: boolean;
+}
 
 export interface StudentProfileFormProps {
   userId: string;
@@ -43,7 +51,7 @@ export interface StudentProfileFormProps {
   g12AwardHonor?: string;
   g12Organization?: string;
   g12YearOfGraduation?: number;
-  g12SchoolId?: string;
+  g12SchoolName?: string;
   collegeProgramName?: string;
   collegeYearLevel?: number;
   collegeAwardHonor?: string;
@@ -70,6 +78,7 @@ export interface StudentProfileFormProps {
   guardianIncome?: number;
   guardianMobileNumber?: string;
   numberOfSiblings?: number;
-  siblings?: SiblingRequest[];
-  gwa?: number;
+  siblings: SiblingFormRow[];
+  shsGwa: number | string | null;
+  collegeGwa: number | string | null;
 }
