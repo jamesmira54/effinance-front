@@ -8,4 +8,6 @@ export interface SwitchProps {
     disabled?: boolean;
     variant?: 'style1' | 'style2' | 'style3' | 'style4';
     id?: string;
+    /** Accessible name for the checkbox; the switch has no visible label text. */
+    ariaLabel?: string;
 }

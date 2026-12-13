@@ -1,4 +1,5 @@
 import AxiosAPI from "./axios-api";
+import { SponsorshipStatus } from "@/types/sponsorship.types";
 
 interface SponsorshipAPI {
     createSponsorship: (payload: any) => Promise<any>;
@@ -52,6 +53,24 @@ export default class SponsorshipAPIService extends AxiosAPI implements Sponsorsh
             return response;
         } catch (error) {
             console.error("Failed to fetch sponsorship details", error);
+            throw error;
+        }
+    }
+
+    async updateSponsorshipStatus(sponsorshipId: string, status: SponsorshipStatus) {
+        try {
+            return await this.patch({ path: `/coordinator/${sponsorshipId}/status`, body: { status } });
+        } catch (error) {
+            console.error("Failed to update sponsorship status", error);
+            throw error;
+        }
+    }
+
+    async updateSponsorshipActive(sponsorshipId: string, isActive: boolean) {
+        try {
+            return await this.patch({ path: `/coordinator/${sponsorshipId}/active`, body: { isActive } });
+        } catch (error) {
+            console.error("Failed to update sponsorship active flag", error);
             throw error;
         }
     }

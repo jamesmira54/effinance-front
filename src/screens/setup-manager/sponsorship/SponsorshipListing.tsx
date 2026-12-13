@@ -11,8 +11,8 @@ import SponsorshipForm from "./SponsorshipForm";
 import { CiEdit } from "react-icons/ci";
 import { APIAcademicYearProps, APIFileTypesProps, APIUserProfileResponse } from "@/types";
 import { SchoolListProps } from "@/types/shools.types";
-import { APISponsorshipListResponse, SponsorshipRequirements, SponsorshipSchoolProps } from "@/types/sponsorship.types";
-import { formatCurrency, FormattedDate } from "@/utils/helpers";
+import { APISponsorshipListResponse, SponsorshipRequirements, SponsorshipSchoolProps, SponsorshipStatus } from "@/types/sponsorship.types";
+import { apiErrorMessage, formatCurrency, FormattedDate } from "@/utils/helpers";
 import { FaRegEye } from "react-icons/fa6";
 import { SponsorshipAPIService } from "@/api";
 import { useRouter } from "next/navigation";
@@ -20,6 +20,15 @@ import { BsClipboard2DataFill } from "react-icons/bs";
 import DataTable from "@/components/DataTable";
 import { MdDashboardCustomize } from "react-icons/md";
 import { useLoader } from '@/context/LoaderContext';
+import Switch from "@/components/Inputs/Switch/Switch";
+import Badge from "@/components/Badge";
+import Alert from "@/components/Alert";
+
+const STATUS_OPTIONS: { value: SponsorshipStatus; label: string }[] = [
+    { value: "OPEN", label: "Open" },
+    { value: "CLOSED", label: "Closed" },
+    { value: "COMPLETED", label: "Completed" },
+];
 
 
 
@@ -54,6 +63,9 @@ const SponsorshipListing: React.FC<{serverData: serverDataProps}> = ({
     const [selectedSchools, setSelectedSchools] = useState<SponsorshipSchoolProps[]>([]);
     const [selectedItem, setSelectedItem] = useState<APISponsorshipListResponse>({} as APISponsorshipListResponse);
     const [pendingDelId, setPendingDelId] = useState<string | null>(null);
+    // Row whose status or Active change is saving; its controls stay disabled until it finishes.
+    const [pendingId, setPendingId] = useState<string | null>(null);
+    const [lifecycleError, setLifecycleError] = useState<string | null>(null);
     const router = useRouter();
 
     const { coordinators, schools, requirements, academicYears } = serverData || {};
@@ -85,12 +97,37 @@ const SponsorshipListing: React.FC<{serverData: serverDataProps}> = ({
 
     const columns: TableColumn<APISponsorshipListResponse>[] = useMemo(() => [
         { name: "Financial Assistance Name", selector: (row:APISponsorshipListResponse) => row.name, sortable: true },
+        { name: "Batch", width: '90px', selector: (row:APISponsorshipListResponse) => row.batchNumber, sortable: true },
         { name: "Sponsor", selector: (row:APISponsorshipListResponse) => row.sponsorName },
         { name: "Duration", width: '300px', selector: (row:APISponsorshipListResponse) => (
             `${FormattedDate(row.durationFrom)} - ${FormattedDate(row.durationTo)}`
         )},
         { name: "Fund Allocation", selector: (row:APISponsorshipListResponse) => formatCurrency(row.fundAllocation) },
-        { name: "Status", selector: (row:APISponsorshipListResponse) => row.status.toUpperCase() },
+        { name: "Status", width: '150px', cell: (row:APISponsorshipListResponse) => (
+            <select
+                aria-label={`Status for ${row.name}`}
+                value={row.status}
+                disabled={pendingId === row.id}
+                onChange={(event) => changeStatus(row, event.target.value as SponsorshipStatus)}
+                className="w-full rounded border border-stroke bg-transparent px-2 py-1.5 text-sm outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60 dark:border-form-strokedark dark:bg-form-input"
+            >
+                {STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+            </select>
+        )},
+        { name: "Active", width: '100px', cell: (row:APISponsorshipListResponse) => (
+            <Switch
+                id={`active-${row.id}`}
+                ariaLabel={`Active: ${row.name}`}
+                enabled={row.isActive}
+                disabled={pendingId === row.id}
+                onChange={() => changeActive(row)}
+            />
+        )},
+        { name: "Applications", width: '190px', cell: (row:APISponsorshipListResponse) => (
+            <Badge variants={row.applicationOpen ? "success" : "warning"}>{row.applicationStatusLabel}</Badge>
+        )},
         { name: <div className="flex justify-center w-full">Requirements</div>, cell: (row:APISponsorshipListResponse) => (
             <div className="flex justify-center w-full">
                 <Button onClick={() => ShowRequirements(row.sponsorshipRequirements) } variants="text" startIcon={<FaRegEye size={20}/>}/>
@@ -122,7 +159,8 @@ const SponsorshipListing: React.FC<{serverData: serverDataProps}> = ({
                 </div>
             </div>
         )},
-    ], []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the row handlers only call stable setters and the API
+    ], [pendingId]);
 
     const ShowRequirements = (reqs: SponsorshipRequirements[]) => {
         setOpenReqModal(true);
@@ -190,6 +228,33 @@ const SponsorshipListing: React.FC<{serverData: serverDataProps}> = ({
     };
     
 
+    // Applies one lifecycle change, then reloads the list: the Open/Closed badge depends on free
+    // slots, which only the server knows.
+    const runLifecycleChange = async (row: APISponsorshipListResponse, change: () => Promise<unknown>) => {
+        setPendingId(row.id);
+        showLoader();
+        try {
+            await change();
+            const res = await SponsorshipAPI.getAllSponsorships();
+            setData(res || []);
+            setLifecycleError(null);
+        } catch (err) {
+            setLifecycleError(apiErrorMessage(err, "Could not update the sponsorship. Please try again."));
+        } finally {
+            setPendingId(null);
+            hideLoader();
+        }
+    };
+
+    const changeStatus = (row: APISponsorshipListResponse, status: SponsorshipStatus) => {
+        if (status === row.status) return;
+        runLifecycleChange(row, () => SponsorshipAPI.updateSponsorshipStatus(row.id, status));
+    };
+
+    const changeActive = (row: APISponsorshipListResponse) => {
+        runLifecycleChange(row, () => SponsorshipAPI.updateSponsorshipActive(row.id, !row.isActive));
+    };
+
     const handleSuccess = (updateItem: APISponsorshipListResponse) => {
         showLoader();
         setSelectedItem(updateItem);
@@ -205,6 +270,12 @@ const SponsorshipListing: React.FC<{serverData: serverDataProps}> = ({
     return (
         <Fragment>
             <div className="max-w-full overflow-x-auto">
+                {lifecycleError && (
+                    <div className="mb-4">
+                        <Alert variant="error" title="Update failed" message={lifecycleError} />
+                        <Button variants="text" onClick={() => setLifecycleError(null)}>Dismiss</Button>
+                    </div>
+                )}
                 <DataTable
                     columns={columns} 
                     data={data} 

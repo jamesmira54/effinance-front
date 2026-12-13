@@ -34,6 +34,8 @@ export interface APISponsorhipPayload {
 }
 
 
+export type SponsorshipStatus = "OPEN" | "CLOSED" | "COMPLETED";
+
 export interface APISponsorshipListResponse {
     id: string;
     name: string;
@@ -52,7 +54,13 @@ export interface APISponsorshipListResponse {
     limit: number;
     slot: number;
     fundAllocation: number;
-    status: string;
+    status: SponsorshipStatus;
+    /** Setup Manager "Active" switch: false while the sponsor is not participating. */
+    isActive: boolean;
+    /** True only when active, OPEN and with free application slots (decided by the API). */
+    applicationOpen: boolean;
+    /** "Application Open" or "Application Closed", from the API. */
+    applicationStatusLabel: string;
     studentCount: number;
     sponsorshipSchool: SponsorshipSchoolProps[];
     sponsorshipRequirements: SponsorshipRequirements[];

@@ -12,17 +12,21 @@ const Switch: React.FC<SwitchProps> = React.forwardRef(
       disabled = false,
       variant = "style1",
       id,
+      ariaLabel,
       ...props
     },
     ref?: ForwardedRef<HTMLDivElement>,
   ) => {
-    const [switchOn, setEnabled] = useState<boolean>(enabled);
+    // With onChange the parent owns the value (controlled); otherwise the switch keeps its own state.
+    const isControlled = onChange !== undefined;
+    const [internalOn, setInternalOn] = useState<boolean>(enabled);
+    const switchOn = isControlled ? enabled : internalOn;
 
     return (
       <div ref={ref} x-data="{ switcherToggle: false }">
         <label
           htmlFor={id}
-          className="flex cursor-pointer select-none items-center"
+          className={`flex select-none items-center ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
         >
           <div className="relative">
             <input
@@ -30,8 +34,14 @@ const Switch: React.FC<SwitchProps> = React.forwardRef(
               disabled={disabled}
               type="checkbox"
               className="sr-only"
-              onChange={() => {
-                setEnabled(!switchOn);
+              checked={switchOn}
+              aria-label={ariaLabel}
+              onChange={(event) => {
+                if (isControlled) {
+                  onChange(event);
+                } else {
+                  setInternalOn(!internalOn);
+                }
               }}
               name={name}
               {...props}
@@ -100,7 +110,7 @@ const Switch: React.FC<SwitchProps> = React.forwardRef(
               <Fragment>
                 <div className="block h-8 w-14 rounded-full bg-black"></div>
                 <div
-                  className={`absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white transition ${enabled && "!right-1 !translate-x-full"} ${className}`}
+                  className={`absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white transition ${switchOn && "!right-1 !translate-x-full"} ${className}`}
                 ></div>
               </Fragment>
             )}
