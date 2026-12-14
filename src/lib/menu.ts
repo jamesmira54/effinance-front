@@ -4,7 +4,7 @@ import { CiSettings } from "react-icons/ci";
 import { IoNewspaperOutline } from "react-icons/io5";
 import { IconType } from "react-icons";
 import { GrAnnounce } from "react-icons/gr";
-import { HiOutlineDocumentReport } from "react-icons/hi";
+import { HiOutlineDocumentDuplicate, HiOutlineDocumentReport } from "react-icons/hi";
 
 export type UserRole = "admin" | "student" | "sponsor" | "coordinator";
 
@@ -132,6 +132,35 @@ export const MENU_ITEMS: MenuItem[] = [
         route: "/setup-manager/schedules",
         roles: ["admin", "coordinator"],
       },
+    ],
+    roles: ["admin", "sponsor", "coordinator"],
+  },
+  {
+    id: "manage-report",
+    icon: HiOutlineDocumentReport,
+    label: "Reports",
+    route: "/manage-report",
+    roles: ["admin", "coordinator", "sponsor"],
+  },
+  {
+    id: "monitoring-list",
+    icon: IoNewspaperOutline,
+    label: "Monitoring List",
+    route: "/monitoring-list",
+    roles: ["admin", "coordinator", "sponsor"],
+  },
+  {
+    id: "dts",
+    icon: HiOutlineDocumentDuplicate,
+    label: "DTS",
+    route: "",
+    children: [
+      {
+        id: "document-tracking",
+        label: "Finas Tracking",
+        route: "/document-tracking",
+        roles: ["admin", "coordinator"],
+      },
       // Labels must match the backend's seeded module names or the sidebar hides them.
       {
         id: "process-type",
@@ -152,27 +181,6 @@ export const MENU_ITEMS: MenuItem[] = [
         roles: ["admin", "coordinator"],
       },
     ],
-    roles: ["admin", "sponsor", "coordinator"],
-  },
-  {
-    id: "manage-report",
-    icon: HiOutlineDocumentReport,
-    label: "Reports",
-    route: "/manage-report",
-    roles: ["admin", "coordinator", "sponsor"],
-  },
-  {
-    id: "monitoring-list",
-    icon: IoNewspaperOutline,
-    label: "Monitoring List",
-    route: "/monitoring-list",
-    roles: ["admin", "coordinator", "sponsor"],
-  },
-  {
-    id: "document-tracking",
-    icon: IoNewspaperOutline,
-    label: "Finas Tracking",
-    route: "/document-tracking",
     roles: ["admin", "coordinator"],
   },
   {
