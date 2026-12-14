@@ -1,12 +1,14 @@
 'use client';
 
 import PairwiseMatrix from './PairwiseMatrix';
-import { Criteria, CriteriaColumnData, CriterionCategory } from './CriteriaSetup.types';
+import ConsistencyPanel from './ConsistencyPanel';
+import { buildPairwisePayload, normalizeSavedPairwise, syncPairs } from './pairwise';
+import { Criteria, CriteriaColumnData, CriteriaConsistency, CriterionCategory } from './CriteriaSetup.types';
 import { useFormik } from 'formik';
 import Select from '@/components/Inputs/Select';
 import { SponsorshipAPIService } from "@/api";
 import { SponsorshipDetailsProps } from '../sponsorship/Sponsorship.types';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Button from '@/components/Button';
 import { useRouter } from "next/navigation";
 import Alert from '@/components/Alert';
@@ -14,6 +16,7 @@ import { IoIosArrowRoundBack } from "react-icons/io";
 import { useLoader } from '@/context/LoaderContext';
 import Modal from '@/components/Modal/Modal';
 import styled from 'styled-components';
+import { apiErrorMessage, capitalizeAndSpace } from '@/utils/helpers';
 
 const ActionModal = styled(Modal)`
 
@@ -38,14 +41,16 @@ export default function CriteriaSetup({ serverData }: CriteriaSetupProps) {
   const SponsorshipAPI = new SponsorshipAPIService();
   const { sponsorshipDetails, criterionCategories, dataSources } = serverData;
   const allCriterions = criterionCategories.flatMap((cat) => cat.criterions);
+  const categoryByCriterion = new Map<string, string>(
+    criterionCategories.flatMap((cat) => cat.criterions.map((criterion) => [criterion.name, cat.name] as [string, string]))
+  );
   const studentColumns = dataSources.find((data) => data.name === 'student')?.columns || [];
   const sponsorAppColumns = dataSources.find((data) => data.name === 'sponsorshipApplications')?.columns || [];
   const [isEditable, setIsEditable] = useState<boolean>(sponsorshipDetails.criterion.length > 0);
   const [showCancel, setShowCancel] = useState<boolean>(false);
   const router = useRouter();
-  const [isError, setError] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string>("");
-  const [showAlert, setShowAlert] = useState<boolean>(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [consistency, setConsistency] = useState<CriteriaConsistency | null>(sponsorshipDetails.consistency ?? null);
   const [openConfirmModal, setOpenConfirmModal] = useState<boolean>(false);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(() =>
     criterionCategories[0]?.id ? [criterionCategories[0].id] : []
@@ -71,13 +76,9 @@ export default function CriteriaSetup({ serverData }: CriteriaSetupProps) {
       ? sponsorshipDetails.criterion
       : criterionCategories[0].criterions;
 
-  const pairwiseInitial = (sponsorshipDetails.pairwise || []).reduce(
-    (acc: Record<string, number>, item) => {
-      const key = `${item.criterionAName}|${item.criterionBName}`;
-      acc[key] = item.value;
-      return acc;
-    },
-    {}
+  const pairwiseInitial = normalizeSavedPairwise(
+    (defaultCriterions || []).map((criterion: any) => criterion.name),
+    sponsorshipDetails.pairwise || []
   );
 
   const formik = useFormik({
@@ -89,7 +90,7 @@ export default function CriteriaSetup({ serverData }: CriteriaSetupProps) {
 
     onSubmit: async (values) => {
       const criteriaNames = values.criteria.map((c) => c.name);
-      const pairwise = buildPairwiseArray(criteriaNames, values.pairwise);
+      const pairwise = buildPairwisePayload(criteriaNames, values.pairwise);
 
       const payload = {
         criterionCategoryId: values.criterionCategoryId,
@@ -97,21 +98,21 @@ export default function CriteriaSetup({ serverData }: CriteriaSetupProps) {
         pairwise
       };
 
+      setSaveError(null);
       try {
         showLoader();
-        let response: any = null;     
-        response = await SponsorshipAPI.updateSponsorshipCriterion(sponsorshipDetails.id, payload);
-
-        if(response) {
-          setError(false);
-          setErrorMessage("");
-          setOpenConfirmModal(true);
+        await SponsorshipAPI.updateSponsorshipCriterion(sponsorshipDetails.id, payload);
+        setOpenConfirmModal(true);
+        try {
+          const fresh = await SponsorshipAPI.getSponsorshipDetails(sponsorshipDetails.id);
+          setConsistency(fresh?.consistency ?? null);
+        } catch {
+          // Keep the previous panel; the save itself succeeded.
         }
-      }  catch (err: any) {
-        setError(true);
-        setErrorMessage(err.message || "An error occurred");
+      } catch (err: any) {
+        // The API explains rejected comparisons, e.g. the CR and the pair to review.
+        setSaveError(apiErrorMessage(err, "Could not save the criteria."));
       } finally {
-        setShowAlert(true);
         const formElemet = document.querySelector('form');
         if(formElemet) {
           formElemet.scrollIntoView({ behavior: 'smooth' });
@@ -151,17 +152,7 @@ export default function CriteriaSetup({ serverData }: CriteriaSetupProps) {
     if (criteriaToAdd.length === 0) return;
 
     const updatedCriteria = [...formik.values.criteria, ...criteriaToAdd];
-    const updatedPairwise = { ...formik.values.pairwise };
-
-    updatedCriteria.forEach((row) => {
-      updatedCriteria.forEach((col) => {
-        const key = `${row.name}|${col.name}`;
-
-        if (row.name === col.name && !(key in updatedPairwise)) {
-          updatedPairwise[key] = 1;
-        }
-      });
-    });
+    const updatedPairwise = syncPairs(updatedCriteria.map((criterion) => criterion.name), formik.values.pairwise);
 
     formik.setValues({
       ...formik.values,
@@ -171,26 +162,6 @@ export default function CriteriaSetup({ serverData }: CriteriaSetupProps) {
     });
   };
 
-
-  const buildPairwiseArray = (criteria: string[], pairwise: Record<string, number>) => {
-    const result: { criteriaNameA: string; criteriaNameB: string; value: number }[] = [];
-    criteria.forEach((a, i) => {
-      criteria.forEach((b, j) => {
-        if (i <= j) {
-          const key = `${a}|${b}`;
-          const value = i === j ? 1 : pairwise[key] ?? '';
-          if (value !== undefined && value !== null) {
-            result.push({
-              criteriaNameA: a,
-              criteriaNameB: b,
-              value: Number(value),
-            });
-          }
-        }
-      });
-    });
-    return result;
-  };
 
   const categoryOptions = useMemo(() => {
     return criterionCategories.map((cat) => ({
@@ -205,15 +176,6 @@ export default function CriteriaSetup({ serverData }: CriteriaSetupProps) {
     );
   }, [categoryOptions, selectedCategoryIds]);
 
-
-  useEffect(() => {
-      if(showAlert) {
-          const timer = setTimeout(() => {
-              setShowAlert(false);
-          }, 5000);
-          return () => clearTimeout(timer);
-      }
-  }, [showAlert]);
 
   // Reload the list (not router.back()) so newly saved criteria, such as a
   // Custom Input one, show up there right away.
@@ -233,14 +195,10 @@ export default function CriteriaSetup({ serverData }: CriteriaSetupProps) {
         {sponsorshipDetails.displayName || sponsorshipDetails.name}
       </h2>
       <Button startIcon={<IoIosArrowRoundBack/>} onClick={handleBack} variants={'text'}>Go Back</Button>
-      {showAlert && (
-          <div className="mt-5">
-              <Alert 
-                  variant={isError ? 'error' : 'success'}
-                  title={isError ? 'Error' : "Success!"}
-                  message={isError ? errorMessage : "Sponsorship Criteria Updated Successfully!"}
-                  showLink={false} 
-              />
+      {saveError && (
+          <div className="mt-5" role="alert">
+              <Alert variant="error" title="Criteria not saved" message={saveError} showLink={false} />
+              <Button variants="text" onClick={() => setSaveError(null)}>Dismiss</Button>
           </div>
       )}
       
@@ -277,7 +235,15 @@ export default function CriteriaSetup({ serverData }: CriteriaSetupProps) {
       )}
 
       <form onSubmit={formik.handleSubmit} className="space-y-6">
-        <PairwiseMatrix formik={formik} studentColumns={studentColumns} sponsorAppColumns={sponsorAppColumns} allCriterions={allCriterions} />
+        <PairwiseMatrix
+          formik={formik}
+          studentColumns={studentColumns}
+          sponsorAppColumns={sponsorAppColumns}
+          allCriterions={allCriterions}
+          categoryOf={(name) => categoryByCriterion.get(name)}
+        />
+
+        <ConsistencyPanel consistency={consistency} labelFor={capitalizeAndSpace} />
 
         <div className="flex justify-end">
           <button

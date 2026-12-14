@@ -24,6 +24,7 @@ const SelectComponent:React.FC<SelectProps> = (
     errorMessage = '',
     onBlur,
     isLoading=false,
+    disabled=false,
     ...props
     },
 ) => {
@@ -106,6 +107,7 @@ const SelectComponent:React.FC<SelectProps> = (
           className={`relative z-20 appearance-none rounded border border-stroke bg-transparent outline-none transition focus:border-primary active:border-primary dark:border-form-strokedark dark:bg-form-input ${className}`}
           {...props}
           isLoading={isLoading}
+          isDisabled={disabled}
           menuPortalTarget={portalTarget}
           menuPosition="fixed"
           styles={{

@@ -1,6 +1,6 @@
 import { SelectOption } from "@/components/Inputs/Select/Select.types";
 import { SponsorshipRequirements, SponsorshipSchoolProps } from "@/types/sponsorship.types";
-import { Criteria, InitialPairwise } from "../criteria-setup/CriteriaSetup.types";
+import { Criteria, CriteriaConsistency, InitialPairwise } from "../criteria-setup/CriteriaSetup.types";
 
 export interface SponsorshipFormProps {
     name: string;
@@ -43,5 +43,7 @@ export interface SponsorshipDetailsProps {
     students: any[],
     criterion: Criteria[];
     pairwise: InitialPairwise[];
+    /** Null until comparisons are saved. */
+    consistency?: CriteriaConsistency | null;
     allowancePerStudent: number;
 }

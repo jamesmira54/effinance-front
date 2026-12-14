@@ -2,7 +2,19 @@
 
 import { useState } from 'react';
 import { FormikProps } from 'formik';
-import { Criteria } from './CriteriaSetup.types';
+import { Criteria, DataSourceColumn, Preference } from './CriteriaSetup.types';
+import {
+  checkConsistency,
+  comparisonParts,
+  CR_LIMIT,
+  describeComparison,
+  describeRatio,
+  fromSlider,
+  listPairs,
+  pairKey,
+  syncPairs,
+  toSlider,
+} from './pairwise';
 import Select from '@/components/Inputs/Select';
 import {
   DATA_SOURCE_OPTIONS,
@@ -12,7 +24,6 @@ import {
 import { capitalizeAndSpace } from '@/utils/helpers';
 import Button from "@/components/Button";
 import { RiDeleteBin5Line } from "react-icons/ri";
-import { useEffect } from 'react';
 
 interface Props {
   formik: FormikProps<{
@@ -20,17 +31,37 @@ interface Props {
     criteria: Criteria[];
     pairwise: Record<string, number>;
   }>;
-  studentColumns: any;
-  sponsorAppColumns: any;
+  studentColumns: DataSourceColumn[];
+  sponsorAppColumns: DataSourceColumn[];
   allCriterions: any;
+  /** Category name of a criterion, shown as a caption on the comparison cards. */
+  categoryOf?: (name: string) => string | undefined;
 }
 
 const TABLE_OPTIONS = ['student', 'sponsorshipApplications'];
 
-export default function PairwiseMatrix({ formik, studentColumns, sponsorAppColumns, allCriterions }: Props) {
+// Slider tick labels: 9 7 5 3 1 3 5 7 9 at positions -8, -6 ... 8.
+const TICKS = [-8, -6, -4, -2, 0, 2, 4, 6, 8];
+
+export default function PairwiseMatrix({ formik, studentColumns, sponsorAppColumns, allCriterions, categoryOf }: Props) {
   const { values, setFieldValue } = formik;
   const [selectedColumn, setSelectedColumn] = useState<string>('');
   const criteriaNames = values.criteria.map((c) => c.name);
+  // Recomputed on every slider move; the API repeats the check when saving.
+  const live = checkConsistency(criteriaNames, values.pairwise);
+  const labelFor = (name: string) =>
+    values.criteria.find((c) => c.name === name)?.label || capitalizeAndSpace(name);
+
+  // GWA columns fix the preference (SHS higher is better, College lower is better).
+  const fixedPreferenceByColumn = new Map<string, Preference>(
+    [...studentColumns, ...sponsorAppColumns]
+      .filter((col) => col.fixedPreference)
+      .map((col) => [col.name, col.fixedPreference as Preference])
+  );
+  const fixedPreferenceOf = (criterion: Criteria) =>
+    (criterion.requiredColumns || [])
+      .map((rc) => fixedPreferenceByColumn.get(rc.column))
+      .find(Boolean);
 
   const handleAddCriterion = () => {
     if (!selectedColumn) return;
@@ -52,19 +83,8 @@ export default function PairwiseMatrix({ formik, studentColumns, sponsorAppColum
 
     const updatedCriteria = [...values.criteria, newCriterion];
 
-    // Ensure every pairwise combination exists in the pairwise
-    const updatedMatrix = { ...values.pairwise };
-    updatedCriteria.forEach((row) => {
-      updatedCriteria.forEach((col) => {
-        const key = `${row.name}-${col.name}`;
-        if (!(key in updatedMatrix)) {
-          updatedMatrix[key] = row.name === col.name ? 1 : 0;
-        }
-      });
-    });
-
     setFieldValue('criteria', updatedCriteria);
-    setFieldValue('pairwise', updatedMatrix);
+    setFieldValue('pairwise', syncPairs(updatedCriteria.map((c) => c.name), values.pairwise));
     setSelectedColumn(''); // reset dropdown
   };
 
@@ -72,42 +92,9 @@ export default function PairwiseMatrix({ formik, studentColumns, sponsorAppColum
   const handleRemoveCriterion = (index: number) => {
     const updatedCriteria = values.criteria.filter((_, i) => i !== index);
 
-    const updatedMatrix: Record<string, number> = {};
-    updatedCriteria.forEach((row) => {
-      updatedCriteria.forEach((col) => {
-        const key = `${row.name}|${col.name}`;
-        if (values.pairwise[key] !== undefined) {
-          updatedMatrix[key] = values.pairwise[key];
-        } else {
-          updatedMatrix[key] = row.name === col.name ? 1 : 0;
-        }
-      });
-    });
-
     setFieldValue('criteria', updatedCriteria);
-    setFieldValue('pairwise', updatedMatrix);
+    setFieldValue('pairwise', syncPairs(updatedCriteria.map((c) => c.name), values.pairwise));
   };
-
-
-  useEffect(() => {
-    const updatedMatrix = { ...values.pairwise };
-    let hasChange = false;
-
-    values.criteria.forEach((row) => {
-      values.criteria.forEach((col) => {
-        const key = `${row.name}-${col.name}`;
-
-        if (row.name === col.name && updatedMatrix[key] !== 1) {
-          updatedMatrix[key] = 1;
-          hasChange = true;
-        }
-      });
-    });
-
-    if (hasChange) {
-      setFieldValue('pairwise', updatedMatrix, false);
-    }
-  }, [values.criteria]);
 
   return (
     <div className="dark:border-gray-800 lg:p-6 bg-white dark:bg-slate-800 shadow-sm rounded-xl p-8 space-y-10">
@@ -200,24 +187,30 @@ export default function PairwiseMatrix({ formik, studentColumns, sponsorAppColum
                 />
 
                 {/* Preference */}
-                <Select
-                  id={`criteria.${index}.preference`}
-                  name={`criteria.${index}.preference`}
-                  label="Preference"
-                  options={PREFERENCE_OPTIONS}
-                  isMultiple={false}
-                  value={
-                    PREFERENCE_OPTIONS.find(
-                      (opt) => opt.value === criterion.preference,
-                    ) || null
-                  }
-                  onChange={(option) =>
-                    setFieldValue(
-                      `criteria.${index}.preference`,
-                      option ? option.value : null,
-                    )
-                  }
-                />
+                <div>
+                  <Select
+                    id={`criteria.${index}.preference`}
+                    name={`criteria.${index}.preference`}
+                    label="Preference"
+                    options={PREFERENCE_OPTIONS}
+                    isMultiple={false}
+                    disabled={Boolean(fixedPreferenceOf(criterion))}
+                    value={
+                      PREFERENCE_OPTIONS.find(
+                        (opt) => opt.value === (fixedPreferenceOf(criterion) || criterion.preference),
+                      ) || null
+                    }
+                    onChange={(option) =>
+                      setFieldValue(
+                        `criteria.${index}.preference`,
+                        option ? option.value : null,
+                      )
+                    }
+                  />
+                  {fixedPreferenceOf(criterion) && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Fixed for this GWA column</p>
+                  )}
+                </div>
 
                 {/* Formula Type */}
                 {criterion.dataSource === 'COMPUTED' && (
@@ -315,12 +308,15 @@ export default function PairwiseMatrix({ formik, studentColumns, sponsorAppColum
                             }
                           : null
                         }
-                        onChange={(option) =>
+                        onChange={(option) => {
+                          const column = option?.value || '';
                           setFieldValue(
                             `criteria.${index}.requiredColumns.${rIndex}.column`,
-                            option?.value || '',
-                          )
-                        }
+                            column,
+                          );
+                          const fixed = fixedPreferenceByColumn.get(column);
+                          if (fixed) setFieldValue(`criteria.${index}.preference`, fixed);
+                        }}
                       />
 
                       <Button 
@@ -351,63 +347,142 @@ export default function PairwiseMatrix({ formik, studentColumns, sponsorAppColum
         </div>
       </div>
 
-      {/* --- PAIRWISE pairwise TABLE --- */}
+      {/* --- PAIRWISE COMPARISONS --- */}
       <div>
-        <h3 className="text-lg font-semibold mb-4">Pairwise</h3>
+        <h3 className="text-lg font-semibold mb-1">Head-to-Head Comparisons</h3>
+        <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+          Slide toward the criterion that matters more: 1 is equal, 9 is extremely more important.
+        </p>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-center border-collapse">
-            <thead>
-              <tr className="border-b">
-                <th className="py-3 text-left">Criteria</th>
-                {criteriaNames.map((c) => (
-                  <th key={c} className="py-3">
-                    {capitalizeAndSpace(c)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {criteriaNames.map((row, i) => (
-                <tr key={row} className="border-b">
-                  <td className="py-4 text-left font-medium">
-                    {capitalizeAndSpace(row)}
-                  </td>
+        {criteriaNames.length < 2 ? (
+          <p className="text-sm">Add at least two criteria to compare.</p>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <div
+              aria-live="polite"
+              className={`rounded-md border px-4 py-3 text-sm ${
+                live.isConsistent
+                  ? 'border-success bg-success/10'
+                  : 'border-danger bg-danger/10'
+              }`}
+            >
+              {criteriaNames.length === 2 ? (
+                <p><strong>Live check:</strong> with two criteria the comparison is always consistent.</p>
+              ) : (
+                <>
+                  <p>
+                    <strong>Live check: CR = {live.cr.toFixed(2)}</strong>{' '}
+                    <span className={live.isConsistent ? 'font-semibold text-success' : 'font-semibold text-danger'}>
+                      {live.isConsistent ? 'Consistent' : 'Inconsistent'}
+                    </span>{' '}
+                    (it must be {CR_LIMIT.toFixed(2)} or less to save).
+                  </p>
+                  {!live.isConsistent && live.worstPair && (
+                    <p className="mt-1">
+                      Start with <strong>{labelFor(live.worstPair.first)}</strong> vs{' '}
+                      <strong>{labelFor(live.worstPair.second)}</strong>: you rated{' '}
+                      {describeRatio(labelFor(live.worstPair.first), labelFor(live.worstPair.second), live.worstPair.given, 0)},
+                      but your other ratings suggest{' '}
+                      {describeRatio(labelFor(live.worstPair.first), labelFor(live.worstPair.second), live.worstPair.implied)}.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
 
-                  {criteriaNames.map((col, j) => {
-                    const key = `${row}|${col}`;
-                    const oppositeKey = `${col}|${row}`;
+            {listPairs(criteriaNames).map(([first, second], pairIndex, pairs) => {
+              const key = pairKey(first, second);
+              const value = values.pairwise[key] ?? 1;
+              const position = toSlider(value);
+              const firstLabel = labelFor(first);
+              const secondLabel = labelFor(second);
+              const parts = comparisonParts(firstLabel, secondLabel, value);
+              const sentence = describeComparison(firstLabel, secondLabel, value);
+              const needsReview =
+                !live.isConsistent && live.worstPair?.first === first && live.worstPair?.second === second;
 
-                    return (
-                      <td key={key} className="py-4">
-                        <input
-                          type="text"
-                          className={`w-16 border rounded-md text-center py-1 ${
-                            i === j ? 'bg-gray-100' : ''
-                          }`}
-                          value={i === j ? 1 : values.pairwise[key] ?? ''}
-                          disabled={j <= i}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            // Set A vs B
-                            setFieldValue(`pairwise.${key}`, val);
+              const criterionBox = (name: string, label: string, favoured: boolean, alignRight: boolean) => (
+                <div
+                  className={`flex-1 rounded-md border px-4 py-2 ${alignRight ? 'text-right' : ''} ${
+                    favoured
+                      ? 'border-primary bg-primary/5 text-primary'
+                      : 'border-stroke bg-gray-2 dark:border-strokedark dark:bg-meta-4'
+                  }`}
+                >
+                  {categoryOf?.(name) && (
+                    <p className="text-xs uppercase tracking-wide opacity-75">{categoryOf(name)}</p>
+                  )}
+                  <p className="font-semibold text-black dark:text-white">{label}</p>
+                </div>
+              );
 
-                            // Set B vs A automatically as reciprocal
-                            if (val && val > 0) {
-                              setFieldValue(`pairwise.${oppositeKey}`, 1 / val);
-                            } else {
-                              setFieldValue(`pairwise.${oppositeKey}`, '');
-                            }
-                          }}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              return (
+                <div
+                  key={key}
+                  className={`rounded-lg border p-4 space-y-3 ${
+                    needsReview ? 'border-2 border-danger' : 'border-stroke dark:border-strokedark'
+                  }`}
+                >
+                  <div className="flex justify-between gap-4 text-sm">
+                    <span className="text-gray-500 dark:text-gray-400">
+                      Comparison {pairIndex + 1} of {pairs.length}
+                      {needsReview && <span className="ml-2 font-semibold text-danger">Review this pair</span>}
+                    </span>
+                    <span className="font-medium text-primary">
+                      Selected Rating: {parts.favoured ? `${parts.favoured} = ${parts.intensity}` : 'Equal = 1'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    {criterionBox(first, firstLabel, position < 0, false)}
+                    <span className="text-sm font-medium text-gray-500 dark:text-gray-400">VS</span>
+                    {criterionBox(second, secondLabel, position > 0, true)}
+                  </div>
+
+                  <div>
+                    <div className="flex justify-center text-xs text-gray-400" aria-hidden="true">|</div>
+                    <input
+                      type="range"
+                      min={-8}
+                      max={8}
+                      step={1}
+                      value={position}
+                      aria-label={`${firstLabel} versus ${secondLabel}`}
+                      aria-valuetext={sentence}
+                      // Whole record, not a dotted path: criterion names may contain dots.
+                      onChange={(e) => setFieldValue('pairwise', { ...values.pairwise, [key]: fromSlider(Number(e.target.value)) })}
+                      className="w-full accent-primary"
+                    />
+                    <div className="flex justify-between text-xs" aria-hidden="true">
+                      {TICKS.map((tick) => (
+                        <span
+                          key={tick}
+                          className={tick === position ? 'font-bold text-primary' : 'text-gray-500 dark:text-gray-400'}
+                        >
+                          {Math.abs(tick) + 1}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <p className="rounded-md bg-gray-2 px-4 py-2 text-center text-sm dark:bg-meta-4">
+                    {parts.favoured ? (
+                      <>
+                        <strong>{parts.favoured}</strong> is{' '}
+                        <strong>{parts.phrase} ({parts.intensity})</strong> than <strong>{parts.other}</strong>.
+                      </>
+                    ) : (
+                      <>
+                        <strong>{firstLabel}</strong> and <strong>{secondLabel}</strong> are{' '}
+                        <strong>{parts.phrase} (1)</strong>.
+                      </>
+                    )}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

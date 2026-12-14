@@ -45,7 +45,22 @@ export interface CriterionCategory {
   criterions: CriterionCategory[];
 }
 
+export interface DataSourceColumn {
+  name: string;
+  /** Set for GWA columns, whose scale fixes the preference (SHS MAX, College MIN). */
+  fixedPreference?: Preference;
+}
+
 export interface CriteriaColumnData {
   name: string;
-  columns: string[];
+  columns: DataSourceColumn[];
+}
+
+/** AHP consistency of the saved comparisons, from GET /coordinator/:id. */
+export interface CriteriaConsistency {
+  complete: boolean;
+  cr: number;
+  isConsistent: boolean;
+  worstPair: { criterionA: string; criterionB: string; given: number; implied: number } | null;
+  weights: Record<string, number>;
 }
