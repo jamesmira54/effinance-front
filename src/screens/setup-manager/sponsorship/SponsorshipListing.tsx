@@ -13,7 +13,7 @@ import { APIAcademicYearProps, APIFileTypesProps, APIUserProfileResponse } from 
 import { SchoolListProps } from "@/types/shools.types";
 import { APISponsorshipListResponse, SponsorshipRequirements, SponsorshipSchoolProps, SponsorshipStatus } from "@/types/sponsorship.types";
 import { apiErrorMessage, formatCurrency, FormattedDate } from "@/utils/helpers";
-import { FaRegEye } from "react-icons/fa6";
+import { FaRegFileLines, FaSchool } from "react-icons/fa6";
 import { SponsorshipAPIService } from "@/api";
 import { useRouter } from "next/navigation";
 import { BsClipboard2DataFill } from "react-icons/bs";
@@ -96,14 +96,21 @@ const SponsorshipListing: React.FC<{serverData: serverDataProps}> = ({
 
 
     const columns: TableColumn<APISponsorshipListResponse>[] = useMemo(() => [
-        { name: "Financial Assistance Name", selector: (row:APISponsorshipListResponse) => row.name, sortable: true },
-        { name: "Batch", width: '90px', selector: (row:APISponsorshipListResponse) => row.batchNumber, sortable: true },
-        { name: "Sponsor", selector: (row:APISponsorshipListResponse) => row.sponsorName },
-        { name: "Duration", width: '300px', selector: (row:APISponsorshipListResponse) => (
-            `${FormattedDate(row.durationFrom)} - ${FormattedDate(row.durationTo)}`
+        // Batch and sponsor sit under the name so the action columns fit without horizontal scroll.
+        { name: "Financial Assistance", minWidth: '200px', grow: 2, sortable: true, selector: (row:APISponsorshipListResponse) => row.name, cell: (row:APISponsorshipListResponse) => (
+            <div className="py-3">
+                <p className="font-medium text-black dark:text-white">{row.name}</p>
+                <p className="text-xs">Batch {row.batchNumber} · {row.sponsorName}</p>
+            </div>
         )},
-        { name: "Fund Allocation", selector: (row:APISponsorshipListResponse) => formatCurrency(row.fundAllocation) },
-        { name: "Status", width: '150px', cell: (row:APISponsorshipListResponse) => (
+        { name: "Duration", width: '170px', cell: (row:APISponsorshipListResponse) => (
+            <div className="py-3">
+                <p>{FormattedDate(row.durationFrom)} -</p>
+                <p>{FormattedDate(row.durationTo)}</p>
+            </div>
+        )},
+        { name: "Fund", width: '120px', selector: (row:APISponsorshipListResponse) => formatCurrency(row.fundAllocation) },
+        { name: "Status", width: '125px', cell: (row:APISponsorshipListResponse) => (
             <select
                 aria-label={`Status for ${row.name}`}
                 value={row.status}
@@ -116,7 +123,7 @@ const SponsorshipListing: React.FC<{serverData: serverDataProps}> = ({
                 ))}
             </select>
         )},
-        { name: "Active", width: '100px', cell: (row:APISponsorshipListResponse) => (
+        { name: "Active", width: '80px', cell: (row:APISponsorshipListResponse) => (
             <Switch
                 id={`active-${row.id}`}
                 ariaLabel={`Active: ${row.name}`}
@@ -125,37 +132,33 @@ const SponsorshipListing: React.FC<{serverData: serverDataProps}> = ({
                 onChange={() => changeActive(row)}
             />
         )},
-        { name: "Applications", width: '190px', cell: (row:APISponsorshipListResponse) => (
+        { name: "Applications", width: '150px', cell: (row:APISponsorshipListResponse) => (
             <Badge variants={row.applicationOpen ? "success" : "warning"}>{row.applicationStatusLabel}</Badge>
         )},
-        { name: <div className="flex justify-center w-full">Requirements</div>, cell: (row:APISponsorshipListResponse) => (
-            <div className="flex justify-center w-full">
-                <Button onClick={() => ShowRequirements(row.sponsorshipRequirements) } variants="text" startIcon={<FaRegEye size={20}/>}/>
+        { name: <div className="flex justify-center w-full">Details</div>, width: '100px', cell: (row:APISponsorshipListResponse) => (
+            <div className="flex justify-center w-full gap-3">
+                <Button aria-label={`Requirements for ${row.name}`} title="Requirements" className="!p-0" onClick={() => ShowRequirements(row.sponsorshipRequirements) } variants="text" startIcon={<FaRegFileLines size={18}/>}/>
+                <Button aria-label={`Schools for ${row.name}`} title="Schools" className="!p-0" onClick={() => ShowSchools(row.sponsorshipSchool) } variants="text" startIcon={<FaSchool size={18}/>}/>
             </div>
         )},
-        { name: <div className="flex justify-center w-full">Schools</div>, cell: (row:APISponsorshipListResponse) => (
+        { name: <div className="flex justify-center w-full">Criterion</div>, width: '90px', cell: (row:APISponsorshipListResponse) => (
             <div className="flex justify-center w-full">
-                <Button onClick={() => ShowSchools(row.sponsorshipSchool) } variants="text" startIcon={<FaRegEye size={20}/>}/>
+                <Button aria-label={`Update criterion for ${row.name}`} className="!p-0" onClick={() => changeCritation(row.id)} variants="text" startIcon={<BsClipboard2DataFill className='text-success hover:text-primary' title="Update Criterion" size={20}/>}/>
             </div>
         )},
-        { name: <div className="flex justify-center w-full">Criterion</div>,cell: (row:APISponsorshipListResponse) => (
-            <div className="flex justify-center w-full">
-                <Button onClick={() => changeCritation(row.id)} variants="text" startIcon={<BsClipboard2DataFill className='text-success hover:text-primary' title="Update Criterion" size={20}/>}/>
-            </div>
-        )},
-        { name: <div className="flex justify-center w-full">Custom</div>,cell: (row:APISponsorshipListResponse) => (
+        { name: <div className="flex justify-center w-full">Custom</div>, width: '80px', cell: (row:APISponsorshipListResponse) => (
             <div className="flex justify-center w-full">
                 {/* Shown once a saved criterion uses the Custom Input data source. */}
                 {row.criterion?.some((criterion) => criterion.dataSource === "CUSTOM_INPUT") && (
-                    <Button onClick={() => updateCustomCriterion(row.id)} variants="text" startIcon={<MdDashboardCustomize className='text-primary hover:text-success' title="Update Custom Criterion" size={20}/>}/>
+                    <Button aria-label={`Update custom criterion for ${row.name}`} className="!p-0" onClick={() => updateCustomCriterion(row.id)} variants="text" startIcon={<MdDashboardCustomize className='text-primary hover:text-success' title="Update Custom Criterion" size={20}/>}/>
                 )}
             </div>
         )},
-        { name: <div className="flex justify-center w-full">Action</div>, cell: (row:APISponsorshipListResponse) => (
+        { name: <div className="flex justify-center w-full">Action</div>, width: '100px', cell: (row:APISponsorshipListResponse) => (
             <div className="flex justify-center w-full">
-                <div className="flex items-center space-x-3.5">
-                    <Button onClick={() => handleEdit(row)} variants="text" startIcon={<CiEdit className='text-warning hover:text-primary' title="Edit" size={22}/>}/>
-                    <Button onClick={() => onDeleteWaring(row.id)} variants="text" startIcon={<RiDeleteBin5Line className='text-danger hover:text-primary' title="Delete" size={20}/>}/>
+                <div className="flex items-center gap-3">
+                    <Button aria-label={`Edit ${row.name}`} className="!p-0" onClick={() => handleEdit(row)} variants="text" startIcon={<CiEdit className='text-warning hover:text-primary' title="Edit" size={22}/>}/>
+                    <Button aria-label={`Delete ${row.name}`} className="!p-0" onClick={() => onDeleteWaring(row.id)} variants="text" startIcon={<RiDeleteBin5Line className='text-danger hover:text-primary' title="Delete" size={20}/>}/>
                 </div>
             </div>
         )},
