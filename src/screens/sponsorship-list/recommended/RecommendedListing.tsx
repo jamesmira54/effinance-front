@@ -3,7 +3,8 @@
 import { APISponsorshipListResponse, SponsorshipRequirements, SponsorshipSchoolProps } from "@/types/sponsorship.types";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { TableColumn } from "react-data-table-component";
-import { FormattedDate, formatCurrency } from "@/utils/helpers";
+import { apiErrorMessage, FormattedDate, formatCurrency } from "@/utils/helpers";
+import Link from "next/link";
 import Button from "@/components/Button";
 import { FaRegEye } from "react-icons/fa6";
 import SponsorshipStudentAPIService from "@/api/sponsorship-student-api";
@@ -28,6 +29,12 @@ interface serverDataProps {
     studentId: string | null;
     applyId?: string | null;
 }
+
+// Reasons a student fixes on their own profile get a link to it.
+const PROFILE_REASON_CODES = ["SCHOOL_NOT_SET", "SCHOLARSHIP_DECLARATION_MISSING"];
+
+// The API decides eligibility; a row without the field is treated as eligible.
+const isEligible = (row: APISponsorshipListResponse) => row.eligible !== false;
 
 const RecommendedListing: React.FC<{serverData: serverDataProps}> = ({
     serverData
@@ -56,8 +63,12 @@ const RecommendedListing: React.FC<{serverData: serverDataProps}> = ({
     useEffect(() => {
         const applyId = serverData.applyId;
         if (!applyId) return;
-        if (serverData.sponsorships?.some((sponsorship) => sponsorship.id === applyId)) {
+        const target = serverData.sponsorships?.find((sponsorship) => sponsorship.id === applyId);
+        if (target && isEligible(target)) {
             onApply(studentId, applyId);
+        } else if (target) {
+            const reasons = (target.ineligibleReasons ?? []).map((reason) => reason.message).join("; ");
+            setApplyNotice(`You cannot apply to ${target.displayName || target.name} yet${reasons ? `: ${reasons}` : "."}`);
         } else {
             setApplyNotice("The grant from that announcement is not open for this account to apply to right now.");
         }
@@ -76,6 +87,22 @@ const RecommendedListing: React.FC<{serverData: serverDataProps}> = ({
         )},
         { name: "Fund Allocation", selector: (row:APISponsorshipListResponse) => formatCurrency(row.fundAllocation) },
         { name: "Status", selector: (row:APISponsorshipListResponse) => row.status.toUpperCase() },
+        { name: "Eligibility", width: '260px', cell: (row: APISponsorshipListResponse) => (
+            isEligible(row) ? (
+                <span className="font-medium text-success">Eligible</span>
+            ) : (
+                <div className="py-2 text-sm">
+                    <ul className="list-disc pl-4">
+                        {(row.ineligibleReasons ?? []).map((reason) => (
+                            <li key={reason.code}>{reason.message}</li>
+                        ))}
+                    </ul>
+                    {(row.ineligibleReasons ?? []).some((reason) => PROFILE_REASON_CODES.includes(reason.code)) && (
+                        <Link href="/settings/profile/edit" className="text-primary underline">Complete your profile</Link>
+                    )}
+                </div>
+            )
+        )},
         { name: <div className="flex justify-center w-full">Requirements</div>, cell: (row:APISponsorshipListResponse) => (
             <div className="flex justify-center w-full">
                 <Button onClick={() => ShowRequirements(row.sponsorshipRequirements) } variants="text" startIcon={<FaRegEye size={20}/>}/>
@@ -89,7 +116,14 @@ const RecommendedListing: React.FC<{serverData: serverDataProps}> = ({
         { name: <div className="flex justify-center w-full">Action</div>, cell: (row:APISponsorshipListResponse) => (
             <div className="flex justify-center w-full">
                <div className="flex items-center space-x-4">
-                    <Button onClick={() => onApply(studentId, row.id) } variants="text" color="success" startIcon={<BsArrowDownLeftSquareFill className="text-success" size={18}/>}>Apply</Button>
+                    <Button
+                        onClick={() => onApply(studentId, row.id) }
+                        variants="text"
+                        color="success"
+                        disabled={!isEligible(row)}
+                        className="disabled:cursor-not-allowed"
+                        startIcon={<BsArrowDownLeftSquareFill className={isEligible(row) ? "text-success" : "text-gray-400"} size={18}/>}
+                    >Apply</Button>
                 </div>
             </div>
         )},
@@ -148,13 +182,12 @@ const RecommendedListing: React.FC<{serverData: serverDataProps}> = ({
                         hideLoader();
                     })
                     .catch((error) => {
-                        if(error.response && error.response.data) {
-                            setShowAlert(true);
-                            setErrorMessage(error.response.data.errorDetails?.errors?.[0].msg || "Failed to apply for sponsorship. Please try again.");
-                            setError(true);
-                            setOpenActionModal(false);
-                            hideLoader();
-                        }
+                        // The API lists the eligibility reasons, joined with "; ".
+                        setShowAlert(true);
+                        setErrorMessage(apiErrorMessage(error, "Failed to apply for sponsorship. Please try again."));
+                        setError(true);
+                        setOpenActionModal(false);
+                        hideLoader();
                     });
             }
         }
@@ -186,6 +219,9 @@ const RecommendedListing: React.FC<{serverData: serverDataProps}> = ({
                     pagination 
                     highlightOnHover 
                     striped
+                    conditionalRowStyles={[
+                        { when: (row: APISponsorshipListResponse) => !isEligible(row), style: { opacity: 0.6 } },
+                    ]}
                 />
             </div>
 

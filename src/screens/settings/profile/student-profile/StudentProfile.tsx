@@ -146,6 +146,18 @@ const StudentProfile: React.FC<{
                 </div>
                 <div>
                   <p className="text-gray-500 dark:text-gray-400 mb-2 text-xs leading-normal">
+                    Other Scholarship
+                  </p>
+                  <p className="text-sm font-medium text-form-strokedark dark:text-white/90">
+                    {studentDetails.hasExternalScholarship == null
+                      ? "Not answered"
+                      : studentDetails.hasExternalScholarship
+                        ? `YES${studentDetails.externalScholarshipName ? ` - ${studentDetails.externalScholarshipName}` : ""}`
+                        : "NO"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-gray-500 dark:text-gray-400 mb-2 text-xs leading-normal">
                     Emergency Contact Name
                   </p>
                   <p className="text-sm font-medium text-form-strokedark dark:text-white/90">

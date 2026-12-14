@@ -15,6 +15,7 @@ export interface SponsorshipFormProps {
     sponsorshipRequirements: SelectOption[] | null;
     sponsorshipSchool: SelectOption[] | null;
     allowancePerStudent: number;
+    allowExistingScholarship: boolean;
 }
 
 

@@ -28,6 +28,12 @@ export interface PublicSponsorshipListResponse {
     total: number;
 }
 
+export interface IneligibleReason {
+    /** e.g. SCHOOL_NOT_SET, SCHOLARSHIP_DECLARATION_MISSING, HAS_EXISTING_SCHOLARSHIP. */
+    code: string;
+    message: string;
+}
+
 export interface APISponsorhipPayload {
     name: string;
     sponsorId: string;
@@ -40,6 +46,8 @@ export interface APISponsorhipPayload {
     fundAllocation: number;
     sponsorshipRequirements: string[];
     sponsorshipSchool: string[];
+    /** False: students who already have a scholarship cannot apply. Defaults to true on the API. */
+    allowExistingScholarship?: boolean;
 }
 
 
@@ -68,6 +76,11 @@ export interface APISponsorshipListResponse {
     applicationOpen: boolean;
     /** "Application Open" or "Application Closed", from the API. */
     applicationStatusLabel: string;
+    allowExistingScholarship?: boolean;
+    /** Student grants list only: whether this student can apply, decided by the API. */
+    eligible?: boolean;
+    /** Student grants list only: why the student cannot apply. */
+    ineligibleReasons?: IneligibleReason[];
     studentCount: number;
     sponsorshipSchool: SponsorshipSchoolProps[];
     sponsorshipRequirements: SponsorshipRequirements[];

@@ -32,6 +32,8 @@ const gwaSchema = (min: number, max: number, message: string) =>
         .min(min, message)
         .max(max, message);
 
+const EXTERNAL_SCHOLARSHIP_NAME_MESSAGE = "Please enter the name of your other scholarship (up to 255 characters)";
+
 const toGwa = (value: number | string | null) => (value === "" || value == null ? null : Number(value));
 
 const toSiblingRow = (sibling: SiblingRequest): SiblingFormRow => ({
@@ -209,6 +211,8 @@ const StudentProfileForm: React.FC<
             siblings: (studentDetails.siblings ?? []).map(toSiblingRow),
             shsGwa: studentDetails.shsGwa ?? "",
             collegeGwa: studentDetails.collegeGwa ?? "",
+            hasExternalScholarship: studentDetails.hasExternalScholarship ?? null,
+            externalScholarshipName: studentDetails.externalScholarshipName ?? "",
         },
         validateOnBlur: true,
         validateOnChange: true,
@@ -218,6 +222,13 @@ const StudentProfileForm: React.FC<
             email: Yup.string().email("Invalid email format").required("Required Field!"),
             shsGwa: gwaSchema(75, 100, "Senior High GWA must be a number from 75 to 100"),
             collegeGwa: gwaSchema(1, 5, "College GWA must be a number from 1.0 to 5.0"),
+            externalScholarshipName: Yup.string().when("hasExternalScholarship", {
+                is: true,
+                then: (schema) => schema.trim()
+                    .required(EXTERNAL_SCHOLARSHIP_NAME_MESSAGE)
+                    .max(255, EXTERNAL_SCHOLARSHIP_NAME_MESSAGE),
+                otherwise: (schema) => schema.notRequired(),
+            }),
         }),
         onSubmit: (values, { setSubmitting }) => {
             submitHandler(values, setSubmitting);
@@ -231,6 +242,10 @@ const StudentProfileForm: React.FC<
             ...values,
             shsGwa: toGwa(values.shsGwa),
             collegeGwa: toGwa(values.collegeGwa),
+            // The name only counts with a "yes"; the API stores null otherwise.
+            externalScholarshipName: values.hasExternalScholarship === true
+                ? values.externalScholarshipName.trim()
+                : null,
             siblings: values.siblings.map((sibling) => ({
                 name: sibling.siblingName,
                 birthdate: sibling.siblingBdate,
@@ -1074,6 +1089,51 @@ const StudentProfileForm: React.FC<
 
 
                     </div>
+
+                    <fieldset className="mb-4">
+                        <legend className="mb-2.5 block text-sm font-medium text-black dark:text-white">
+                            Do you currently have a scholarship from outside FINAS?
+                        </legend>
+                        <div className="flex gap-6">
+                            {[
+                                { label: "Yes", value: true },
+                                { label: "No", value: false },
+                            ].map((option) => (
+                                <label key={option.label} className="flex items-center gap-2 cursor-pointer">
+                                    <input
+                                        type="radio"
+                                        name="hasExternalScholarship"
+                                        value={option.value ? "yes" : "no"}
+                                        checked={formik.values.hasExternalScholarship === option.value}
+                                        onChange={() => formik.setFieldValue("hasExternalScholarship", option.value)}
+                                        className="accent-primary"
+                                    />
+                                    {option.label}
+                                </label>
+                            ))}
+                        </div>
+                        {formik.values.hasExternalScholarship === null && (
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                Not answered yet. You need to answer this to apply to grants.
+                            </p>
+                        )}
+                        {formik.values.hasExternalScholarship === true && (
+                            <div className="mt-4 w-full xl:w-1/2">
+                                <Input
+                                    id="externalScholarshipName"
+                                    label="Name of the other scholarship"
+                                    type="text"
+                                    placeholder="Name of the other scholarship"
+                                    name="externalScholarshipName"
+                                    value={formik.values.externalScholarshipName}
+                                    onChange={formik.handleChange}
+                                    onBlur={() => formik.setFieldTouched("externalScholarshipName")}
+                                    error={formik.touched.externalScholarshipName && formik.errors.externalScholarshipName ? true : false}
+                                    errorMessage={formik.errors.externalScholarshipName}
+                                />
+                            </div>
+                        )}
+                    </fieldset>
 
                     <div className="flex flex-col mb-4 gap-6 xl:flex-row">
                         <div className="w-full md:w-[48%] xl:w-1/4">

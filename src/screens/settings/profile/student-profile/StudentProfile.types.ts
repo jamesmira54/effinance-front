@@ -81,4 +81,6 @@ export interface StudentProfileFormProps {
   siblings: SiblingFormRow[];
   shsGwa: number | string | null;
   collegeGwa: number | string | null;
+  hasExternalScholarship: boolean | null;
+  externalScholarshipName: string;
 }

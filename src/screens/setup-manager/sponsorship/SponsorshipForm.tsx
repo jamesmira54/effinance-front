@@ -9,6 +9,7 @@ import { APISponsorhipPayload, APISponsorshipListResponse } from "@/types/sponso
 import { SponsorshipAPIService } from "@/api";
 import Throbber from "@/components/common/Throbber";
 import Alert from "@/components/Alert";
+import CheckBox from "@/components/Checkboxes";
 
 interface selectOptionsData {
     coordinators: SelectOption[];
@@ -63,6 +64,7 @@ const SponsorshipForm: React.FC<
         value: item.schoolId,
       })) || [],
       allowancePerStudent: initialData?.allowancePerStudent || 0,
+      allowExistingScholarship: initialData?.allowExistingScholarship ?? true,
     }), [initialData]);
 
   const formik = useFormik<SponsorshipFormProps>({
@@ -346,6 +348,16 @@ const SponsorshipForm: React.FC<
               errorMessage={formik.errors.allowancePerStudent}
             />
           </div>
+        </div>
+
+        <div className="mt-5">
+          <CheckBox
+            name="allowExistingScholarship"
+            style="default"
+            checked={formik.values.allowExistingScholarship}
+            onChange={(val) => formik.setFieldValue("allowExistingScholarship", val)}
+            label="Allow students who already have a scholarship"
+          />
         </div>
 
         <div className="flex justify-end mt-5">

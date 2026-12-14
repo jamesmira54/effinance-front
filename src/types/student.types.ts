@@ -90,6 +90,9 @@ export interface APIStudentListResponse {
     emergencyContactNumber2: string;
     shsGwa: number | null;
     collegeGwa: number | null;
+    /** "Do you have a scholarship from outside FINAS?"; null = not answered yet. */
+    hasExternalScholarship: boolean | null;
+    externalScholarshipName: string | null;
     siblings?: SiblingRequest[];
 }
 
