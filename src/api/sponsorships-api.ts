@@ -1,5 +1,5 @@
 import AxiosAPI from "./axios-api";
-import { SponsorshipStatus } from "@/types/sponsorship.types";
+import { RankingPreview, RankingSnapshot, SponsorshipStatus } from "@/types/sponsorship.types";
 
 interface SponsorshipAPI {
     createSponsorship: (payload: any) => Promise<any>;
@@ -155,12 +155,29 @@ export default class SponsorshipAPIService extends AxiosAPI implements Sponsorsh
         }
     }
 
-    async rankApplicants(sponsorshipId: string) {
+    async previewRanking(sponsorshipId: string): Promise<RankingPreview> {
         try {
-            const response = await this.get({ path: `/rank-student/${sponsorshipId}` });
-            return response;
+            return await this.get({ path: `/rank-student/${sponsorshipId}/preview` });
         } catch (error) {
-            console.error("Failed to rank applicants", error);
+            console.error("Failed to preview the ranking");
+            throw error;
+        }
+    }
+
+    async finalizeRanking(sponsorshipId: string): Promise<RankingSnapshot> {
+        try {
+            return await this.post({ path: `/rank-student/${sponsorshipId}/finalize`, body: {} });
+        } catch (error) {
+            console.error("Failed to finalize the ranking");
+            throw error;
+        }
+    }
+
+    async getRankingResult(sponsorshipId: string): Promise<RankingSnapshot | null> {
+        try {
+            return (await this.get({ path: `/rank-student/${sponsorshipId}/result` })) ?? null;
+        } catch (error) {
+            console.error("Failed to load the finalized ranking");
             throw error;
         }
     }

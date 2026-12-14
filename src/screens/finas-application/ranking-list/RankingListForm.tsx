@@ -7,6 +7,7 @@ import Select from "@/components/Inputs/Select/Select";
 import { APPLICATION_STAGE, APPLICATION_STATUS } from "@/utils/constant";
 import Throbber from "@/components/common/Throbber";
 import { ApplicationAPIService } from "@/api";
+import { apiErrorMessage } from "@/utils/helpers";
 import { PoolingFormProps } from "../pooling/Pooling.types";
 
 const RankingListForm: React.FC<
@@ -73,7 +74,7 @@ const RankingListForm: React.FC<
         } catch (error: any) {
             setError(true);
             setShowAlert(true);
-            setErrorMessage(error?.message || "An error occurred while updating the application status.");
+            setErrorMessage(apiErrorMessage(error, "An error occurred while updating the application status."));
         } finally {
             setSubmitting(false);
             setShowAlert(true);

@@ -147,9 +147,49 @@ export interface CustomCriterionData {
     value: number;
 }
 
-export interface RankStudentResponse {
+export interface RankingCriterion {
     id: string;
     name: string;
+    label: string;
+    preference: "MAX" | "MIN";
+    /** AHP weight; the weights add up to 1. */
+    weight: number;
+}
+
+export interface RankingBreakdownValue {
+    raw: number;
+    normalized: number;
+    weighted: number;
+}
+
+/** One ranked applicant; the preview sends `id`, a finalized result sends `studentId`. */
+export interface RankingRow {
+    id?: string;
+    studentId?: string;
+    appId: string | null;
+    name: string;
+    rank: number;
     score: number;
-    evaluation: any[];
+    sPlus: number;
+    sMinus: number;
+    breakdown: Record<string, RankingBreakdownValue>;
+}
+
+/** GET /rank-student/:id/preview: live ranking, nothing saved. */
+export interface RankingPreview {
+    sponsorshipId: string;
+    criteria: RankingCriterion[];
+    consistency: { n: number; lambdaMax: number; ci: number; ri: number; cr: number };
+    results: RankingRow[];
+}
+
+/** GET /rank-student/:id/result (null until finalized) and POST .../finalize. */
+export interface RankingSnapshot {
+    id: string;
+    sponsorshipId: string;
+    finalizedAt: string;
+    finalizedBy: string;
+    criteria: RankingCriterion[];
+    consistency: { cr: number; lambdaMax: number };
+    results: RankingRow[];
 }

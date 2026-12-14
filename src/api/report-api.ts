@@ -104,6 +104,15 @@ export default class ReportAPIService extends AxiosAPI {
     }
   }
 
+  async exportRanking(sponsorshipId: string, format: ReportExportFormat): Promise<ReportDownload> {
+    try {
+      return await this.download("get", { path: `/ranking/${sponsorshipId}`, params: { format } }, exportFilename("ranking-results", format));
+    } catch (error) {
+      console.error("Error exporting the ranking");
+      throw error;
+    }
+  }
+
   async exportAdhoc(body: AdhocReportRequest, format: ReportExportFormat): Promise<ReportDownload> {
     try {
       return await this.download("post", { path: "/adhoc", body: { ...body, format } }, exportFilename("adhoc-report", format));

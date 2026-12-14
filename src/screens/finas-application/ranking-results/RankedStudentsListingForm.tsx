@@ -1,139 +1,95 @@
-import { useMemo, useState } from "react";
-import { RankingStudentListingFormProps } from "./RankingStudentListing.types";
+import { useState } from "react";
 import { useFormik } from "formik";
 import Alert from "@/components/Alert/Alert";
-import Select from "@/components/Inputs/Select/Select";
 import { APPLICATION_STAGE, APPLICATION_STATUS } from "@/utils/constant";
 import Throbber from "@/components/common/Throbber";
 import { ApplicationAPIService } from "@/api";
+import { apiErrorMessage } from "@/utils/helpers";
 import { RankingListFormProps } from "../ranking-list/RankingList.types";
 
-const RankedStudentsListingForm: React.FC<
-{
-    initialData: any, 
-    onSuccess: (item: any) => void
-}> = ({
-    initialData,
-    onSuccess
-}) => {
+export interface AwardTarget {
+    studentId: string;
+    sponsorshipId: string;
+    name: string;
+}
 
+/**
+ * Awards an applicant from the finalized ranking. It marks the applicant RANKED in
+ * Ranking Selection; the backend checks that the student is in the finalized ranking,
+ * then moves them to FINAS Proper as AWARDED and assigns the award number.
+ */
+const RankedStudentsListingForm: React.FC<{
+    target: AwardTarget;
+    onSuccess: () => void;
+}> = ({ target, onSuccess }) => {
     const ApplicationAPI = new ApplicationAPIService();
-    const [isError, setError] = useState<boolean>(false);
-    const [errorMessage, setErrorMessage] = useState<string>('');
-    const [showAlert, setShowAlert] = useState<boolean>(false);
-
-    const initialValues = useMemo<RankingStudentListingFormProps>(() => ({
-        studentId: initialData.id,
-        sponsorshipId: initialData.sponsorId,
-        appStage: initialData.appStage || APPLICATION_STAGE.FINAS_PROPER,
-        appStatus: initialData.appStatus || APPLICATION_STATUS.AWARDED,
-        remarks: initialData.remarks || "",
-    }), [initialData]);
+    const [errorMessage, setErrorMessage] = useState<string>("");
+    const [succeeded, setSucceeded] = useState<boolean>(false);
 
     const formik = useFormik<RankingListFormProps>({
-        initialValues,
-        enableReinitialize: true,
-        onSubmit: async (values, {setSubmitting}) => {
-            submitHandler(values, setSubmitting);
-            setSubmitting(true);
-            setShowAlert(false);
-        }
-    });
-    
-
-    const statusOptions = useMemo(() => {
-        const allowedStatuses = [
-            APPLICATION_STATUS.AWARDED, 
-        ];
-
-        return Object.values(APPLICATION_STATUS)
-            .filter((status) => allowedStatuses.includes(status as typeof allowedStatuses[number]))
-            .map((status) => ({
-                label: status
-                        .toLowerCase()
-                        .replace(/_/g, ' ')
-                        .replace(/\b\w/g, (char: string) => char.toUpperCase()),
-                value: status,
-            }));
-    }, []);
-
-
-    const submitHandler = async (values: RankingListFormProps, setSubmitting: (isSubmitting: boolean) => void) => {
-        try {
-            let response: any = null;     
-            response = await ApplicationAPI.updateApplicationStatus(initialData.id, values);
-            if(response) {
-                setError(false);
-                setErrorMessage('');
-                onSuccess(response);
+        initialValues: {
+            studentId: target.studentId,
+            sponsorshipId: target.sponsorshipId,
+            appStage: APPLICATION_STAGE.RANKING_SELECTION,
+            appStatus: APPLICATION_STATUS.RANKED,
+            remarks: "",
+        },
+        onSubmit: async (values) => {
+            setErrorMessage("");
+            setSucceeded(false);
+            try {
+                await ApplicationAPI.updateApplicationStatus(target.studentId, values);
+                setSucceeded(true);
+                onSuccess();
+            } catch (error) {
+                setErrorMessage(apiErrorMessage(error, "An error occurred while awarding the applicant."));
             }
-        } catch (error: any) {
-            setError(true);
-            setShowAlert(true);
-            setErrorMessage(error?.message || "An error occurred while updating the application status.");
-        } finally {
-            setSubmitting(false);
-            setShowAlert(true);
-        }
-    }
+        },
+    });
 
     return (
-        <>
-            <form onSubmit={formik.handleSubmit}>
-                {showAlert &&
-                    <div className="mt-5">
-                        <Alert 
-                            variant={isError ? 'error' : 'success'}
-                            title={isError ? 'Error' : "Success!"}
-                            message={isError ? errorMessage : "Application Updated Successfully!"}
-                            showLink={false} 
-                        />
-                    </div>
-                }
+        <form onSubmit={formik.handleSubmit}>
+            {(succeeded || errorMessage) && (
+                <div className="mb-5">
+                    <Alert
+                        variant={errorMessage ? "error" : "success"}
+                        title={errorMessage ? "Error" : "Success!"}
+                        message={errorMessage || "Applicant awarded. They now appear in FINAS Proper."}
+                        showLink={false}
+                    />
+                </div>
+            )}
 
-                <div className="flex flex-col mb-4 gap-6 xl:flex-row">
-                    <div className="w-full">
-                        <Select 
-                            id="appStatus"
-                            name="appStatus"
-                            label="Application Status" 
-                            options={statusOptions} 
-                            isMultiple={false} 
-                            value={statusOptions.find(option => option.value === formik.values.appStatus)}
-                            onChange={(option) => formik.setFieldValue("appStatus", option?.value)}
-                            error={formik.touched.appStatus && formik.errors.appStatus ? true : false}
-                            errorMessage={formik.errors.appStatus}
-                        />
-                    </div>
-                </div>
-                <div className="flex flex-col mb-4 gap-6 xl:flex-row">
-                    <div className="w-full">
-                        <textarea
-                            rows={6}
-                            placeholder="Add your remarks here..."
-                            className="w-full rounded-lg border-[1.5px] border-stroke bg-transparent px-5 py-3 text-black outline-none transition focus:border-primary active:border-primary disabled:cursor-default disabled:bg-whiter dark:border-form-strokedark dark:bg-form-input dark:text-white dark:focus:border-primary dark:disabled:bg-black"
-                            value={formik.values.remarks}
-                            onChange={formik.handleChange}
-                            onBlur={formik.handleBlur}
-                            name="remarks"
-                        ></textarea>
-                    </div>
-                </div>
+            <p className="mb-4">
+                Award <span className="font-semibold text-black dark:text-white">{target.name}</span> from the
+                finalized ranking? They move to FINAS Proper as Awarded and get an award number.
+            </p>
 
-                <div className="flex justify-end mt-5">
-                    {formik.isSubmitting ? 
-                        <Throbber/>
-                        :
-                        <input
-                            type="submit"
-                            value={`Update Status`}
-                            className="w-50 cursor-pointer rounded-lg border border-primary bg-primary p-4 text-white transition hover:bg-opacity-90"
-                        />
-                    } 
-                </div>
-            </form>
-        </>
-    )
-}
+            <textarea
+                rows={6}
+                placeholder="Add your remarks here..."
+                aria-label="Remarks"
+                className="w-full rounded-lg border-[1.5px] border-stroke bg-transparent px-5 py-3 text-black outline-none transition focus:border-primary active:border-primary disabled:cursor-default disabled:bg-whiter dark:border-form-strokedark dark:bg-form-input dark:text-white dark:focus:border-primary dark:disabled:bg-black"
+                value={formik.values.remarks}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                name="remarks"
+            ></textarea>
+
+            <div className="mt-5 flex justify-end">
+                {formik.isSubmitting ? (
+                    <Throbber />
+                ) : (
+                    <input
+                        type="submit"
+                        value="Award"
+                        disabled={succeeded}
+                        className="w-50 cursor-pointer rounded-lg border border-primary bg-primary p-4 text-white transition hover:bg-opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                    />
+                )}
+            </div>
+        </form>
+    );
+};
 
 export default RankedStudentsListingForm;

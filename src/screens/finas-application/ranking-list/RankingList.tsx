@@ -130,7 +130,7 @@ const RankingList: React.FC<{serverData: serverDataProps}> = ({
     }
 
     const fetchApplications = async () => {
-        const res = await SponsorshipAPI.getAllApplications(APPLICATION_STAGE.POOLING);
+        const res = await SponsorshipAPI.getAllApplications(APPLICATION_STAGE.RANKING_SELECTION);
         if (res) {
             setData(res?.applicants || []);
         }
